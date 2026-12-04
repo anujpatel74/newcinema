@@ -127,7 +127,9 @@ foreach ($pending as $filePath) {
         $recordStmt = $pdo->prepare("INSERT INTO migrations (migration, batch, applied_at) VALUES (?, ?, NOW())");
         $recordStmt->execute([$filename, $newBatch]);
 
-        $pdo->commit();
+        if ($pdo->inTransaction()) {
+            $pdo->commit();
+        }
         echo "DONE\n";
     } catch (Exception $e) {
         if ($pdo->inTransaction()) {

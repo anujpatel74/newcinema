@@ -71,19 +71,22 @@ $screens = $pdo->query("SELECT id, theatre_id, screen_name FROM screens ORDER BY
 include __DIR__ . '/includes/header.php';
 ?>
 
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
-        <h2 class="text-white fw-bold mb-1">Showtimes & Schedules</h2>
+        <h2 class="text-white fw-bold mb-1">Showtimes &amp; Schedules</h2>
         <p class="text-secondary small mb-0">Schedule screenings, set tier ticket prices, and monitor occupancy</p>
     </div>
-    <button class="btn btn-danger rounded-pill px-4" style="background: linear-gradient(135deg, #ff0055 0%, #7928ca 100%); border: none;" data-bs-toggle="modal" data-bs-target="#showModal">
-        <i class="bi bi-plus-circle me-1"></i>Schedule New Show
-    </button>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <input type="text" class="form-control form-control-sm cinematic-input" style="width: 210px;" placeholder="Filter shows or theatre..." data-table-search="#adminShowsTable">
+        <button class="btn btn-admin-gold btn-sm px-3" data-bs-toggle="modal" data-bs-target="#showModal">
+            <i class="bi bi-plus-circle me-1"></i>Schedule New Show
+        </button>
+    </div>
 </div>
 
 <div class="admin-card">
     <div class="table-responsive">
-        <table class="table admin-table">
+        <table class="table admin-table admin-data-table" id="adminShowsTable" data-page-size="10">
             <thead>
                 <tr>
                     <th>Movie</th>
@@ -102,7 +105,7 @@ include __DIR__ . '/includes/header.php';
                                 <img src="<?= movie_poster_url($sh['poster_url']) ?>" alt="<?= htmlspecialchars($sh['movie_title']) ?>" style="width: 36px; height: 54px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px;" onerror="this.onerror=null; this.src='<?= asset_url('images/poster-placeholder.svg') ?>';">
                                 <div>
                                     <strong class="text-white d-block"><?= htmlspecialchars($sh['movie_title']) ?></strong>
-                                    <span class="badge bg-purple bg-opacity-25 text-purple-light fs-xs"><?= htmlspecialchars($sh['screen_type']) ?></span>
+                                    <span class="badge badge-gold-pill fs-xs"><?= htmlspecialchars($sh['screen_type']) ?></span>
                                 </div>
                             </div>
                         </td>
@@ -112,7 +115,7 @@ include __DIR__ . '/includes/header.php';
                         </td>
                         <td>
                             <span class="text-light fw-bold"><?= format_date($sh['show_date'], 'D, d M Y') ?></span>
-                            <div class="text-danger fw-bold fs-6"><?= format_time($sh['show_time']) ?></div>
+                            <div class="text-gold-light fw-bold fs-6 font-monospace"><?= format_time($sh['show_time']) ?></div>
                         </td>
                         <td>
                             <span class="text-secondary small">Reg: <strong class="text-white">₹<?= number_format($sh['regular_price']) ?></strong></span> &bull; 
@@ -120,7 +123,7 @@ include __DIR__ . '/includes/header.php';
                             <span class="text-secondary small">Rec: <strong class="text-white">₹<?= number_format($sh['recliner_price']) ?></strong></span>
                         </td>
                         <td>
-                            <span class="badge bg-danger bg-opacity-20 text-danger border border-danger border-opacity-30">
+                            <span class="badge badge-gold-pill">
                                 <?= (int)$sh['booked_count'] ?> / 60 Booked
                             </span>
                         </td>

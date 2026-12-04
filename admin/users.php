@@ -37,16 +37,24 @@ $users = $pdo->query("
 include __DIR__ . '/includes/header.php';
 ?>
 
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
         <h2 class="text-white fw-bold mb-1">Registered Customers</h2>
         <p class="text-secondary small mb-0">Monitor customer accounts, booking engagement, and account statuses</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <input type="text" class="form-control form-control-sm cinematic-input" style="width: 220px;" placeholder="Search name or email..." data-table-search="#adminUsersTable">
+        <select class="form-select form-select-sm cinematic-input" style="width: 140px;" data-table-filter="#adminUsersTable">
+            <option value="">All Status</option>
+            <option value="active">Active</option>
+            <option value="banned">Banned</option>
+        </select>
     </div>
 </div>
 
 <div class="admin-card">
     <div class="table-responsive">
-        <table class="table admin-table">
+        <table class="table admin-table admin-data-table" id="adminUsersTable" data-page-size="10">
             <thead>
                 <tr>
                     <th>Customer Name</th>
@@ -61,7 +69,7 @@ include __DIR__ . '/includes/header.php';
             </thead>
             <tbody>
                 <?php foreach ($users as $u): ?>
-                    <tr>
+                    <tr data-filter-val="<?= htmlspecialchars($u['status']) ?>">
                         <td>
                             <strong class="text-white d-block"><?= htmlspecialchars($u['full_name']) ?></strong>
                             <span class="badge bg-dark border border-secondary text-secondary fs-xs">ID #<?= $u['id'] ?></span>
@@ -73,10 +81,10 @@ include __DIR__ . '/includes/header.php';
                             <span class="text-secondary"><?= htmlspecialchars($u['phone'] ?? '-') ?></span>
                         </td>
                         <td>
-                            <span class="badge bg-purple bg-opacity-25 text-purple-light"><?= (int)$u['booking_count'] ?> Bookings</span>
+                            <span class="badge badge-gold-pill"><?= (int)$u['booking_count'] ?> Bookings</span>
                         </td>
                         <td>
-                            <strong class="text-danger"><?= format_currency($u['total_spend']) ?></strong>
+                            <strong class="text-gold-light font-monospace"><?= format_currency($u['total_spend']) ?></strong>
                         </td>
                         <td>
                             <?php if ($u['status'] === 'active'): ?>

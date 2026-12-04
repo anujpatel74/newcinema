@@ -69,19 +69,22 @@ $allCities = get_all_cities();
 include __DIR__ . '/includes/header.php';
 ?>
 
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
         <h2 class="text-white fw-bold mb-1">Cinema Theatres</h2>
         <p class="text-secondary small mb-0">Configure multiplex locations, addresses, sound systems and facilities</p>
     </div>
-    <button class="btn btn-danger rounded-pill px-4" style="background: linear-gradient(135deg, #ff0055 0%, #7928ca 100%); border: none;" data-bs-toggle="modal" data-bs-target="#theatreModal" onclick="openCreateModal()">
-        <i class="bi bi-plus-circle me-1"></i>Add Theatre
-    </button>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <input type="text" class="form-control form-control-sm cinematic-input" style="width: 220px;" placeholder="Search theatres or city..." data-table-search="#adminTheatresTable">
+        <button class="btn btn-admin-gold btn-sm px-3" data-bs-toggle="modal" data-bs-target="#theatreModal" onclick="openCreateModal()">
+            <i class="bi bi-plus-circle me-1"></i>Add Theatre
+        </button>
+    </div>
 </div>
 
 <div class="admin-card">
     <div class="table-responsive">
-        <table class="table admin-table">
+        <table class="table admin-table admin-data-table" id="adminTheatresTable" data-page-size="10">
             <thead>
                 <tr>
                     <th>Theatre Name</th>
@@ -96,11 +99,11 @@ include __DIR__ . '/includes/header.php';
                 <?php foreach ($theatres as $t): ?>
                     <tr>
                         <td>
-                            <h6 class="text-white fw-bold mb-1"><i class="bi bi-building text-danger me-2"></i><?= htmlspecialchars($t['name']) ?></h6>
+                            <h6 class="text-white fw-bold mb-1"><i class="bi bi-building text-gold me-2"></i><?= htmlspecialchars($t['name']) ?></h6>
                             <small class="text-secondary"><?= htmlspecialchars($t['facilities']) ?></small>
                         </td>
                         <td>
-                            <span class="badge bg-purple bg-opacity-25 text-purple-light"><?= htmlspecialchars($t['city_name']) ?></span>
+                            <span class="badge badge-gold-pill"><?= htmlspecialchars($t['city_name']) ?></span>
                         </td>
                         <td>
                             <span class="text-light small d-inline-block text-truncate" style="max-width: 250px;"><?= htmlspecialchars($t['address']) ?></span>

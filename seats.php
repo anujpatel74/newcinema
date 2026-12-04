@@ -1,7 +1,7 @@
 <?php
 /**
- * CINEMA BOOKING - Interactive Seat Layout & Real-time Selection
- * Production seat booking grid
+ * CINEMA BOOKING - Interactive Seat Layout & Real-Time Selection
+ * Luxury Cinematic Gold Seating Experience with Server-Side Locking
  */
 
 require_once __DIR__ . '/includes/functions.php';
@@ -14,7 +14,6 @@ if ($showId <= 0) {
 
 $pdo = getDBConnection();
 
-// Fetch show, movie, theatre, and screen details
 $stmt = $pdo->prepare("
     SELECT s.*, 
            m.id AS movie_id, m.title AS movie_title, m.poster_url, m.certificate, m.duration_mins, m.language,
@@ -37,7 +36,6 @@ if (!$show) {
 
 $pageTitle = 'Select Seats - ' . $show['movie_title'];
 
-// Fetch all seats configured for this screen
 $seatStmt = $pdo->prepare("
     SELECT * 
     FROM seats 
@@ -47,7 +45,6 @@ $seatStmt = $pdo->prepare("
 $seatStmt->execute([$show['screen_id']]);
 $allSeats = $seatStmt->fetchAll();
 
-// Group seats by row (e.g. Row A, B, C, D, E, F)
 $groupedSeats = [];
 foreach ($allSeats as $st) {
     $row = $st['seat_row'];
@@ -60,44 +57,49 @@ foreach ($allSeats as $st) {
     $groupedSeats[$row]['seats'][] = $st;
 }
 
-// Fetch seats already booked for this show from booking_seats
 $bookedStmt = $pdo->prepare("
     SELECT bs.seat_id 
     FROM booking_seats bs
     JOIN bookings b ON bs.booking_id = b.id
-    WHERE bs.show_id = ? AND b.booking_status = 'confirmed'
+    WHERE bs.show_id = ? 
+      AND (
+          b.booking_status = 'confirmed' 
+          OR (b.booking_status = 'pending' AND b.expires_at > NOW())
+      )
 ");
 $bookedStmt->execute([$showId]);
 $bookedSeatIds = $bookedStmt->fetchAll(PDO::FETCH_COLUMN);
 
-// Extra JS for seat handling
 $extraJs = '<script src="' . asset_url('js/seats.js') . '"></script>';
 
 include __DIR__ . '/includes/header.php';
 ?>
 
 <div class="container mb-5">
-    <!-- Show Info Breadcrumb Bar -->
-    <div class="p-3 mb-4 rounded-2 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3" style="background: var(--bg-card); border: 1px solid var(--border);">
+    <!-- Show Info Header Bar -->
+    <div class="p-3 p-md-4 mb-4 rounded-3 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 bg-card-surface border border-secondary border-opacity-25">
         <div class="d-flex align-items-center gap-3">
-            <a href="<?= base_url('movie-details.php?id=' . $show['movie_id']) ?>" class="btn btn-sm btn-outline-dark-custom rounded-circle" style="width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;">
+            <a href="<?= base_url('movie-details.php?id=' . (int)$show['movie_id']) ?>" class="btn btn-sm btn-outline-gold rounded-circle" style="width: 38px; height: 38px; padding: 0;">
                 <i class="bi bi-arrow-left"></i>
             </a>
             <div>
+                <div class="d-flex align-items-center gap-2 mb-1">
+                    <span class="badge-gold-soft fs-xs">Step 2 of 4 &bull; Seat Selection</span>
+                </div>
                 <h4 class="text-white fw-bold m-0" style="font-size: 1.2rem;"><?= htmlspecialchars($show['movie_title']) ?></h4>
                 <div class="text-secondary small">
-                    <span class="text-white"><?= htmlspecialchars($show['theatre_name']) ?></span> &bull; 
-                    <span class="text-light"><?= htmlspecialchars($show['screen_name']) ?></span> &bull; 
+                    <span class="text-gold-light"><?= htmlspecialchars($show['theatre_name']) ?></span> &bull;
+                    <span><?= htmlspecialchars($show['screen_name']) ?></span> &bull;
                     <span><?= format_date($show['show_date'], 'D, d M') ?> at <?= format_time($show['show_time']) ?></span>
                 </div>
             </div>
         </div>
 
-        <div class="d-flex gap-2">
-            <span class="badge bg-dark border border-danger text-danger px-3 py-2">
+        <div class="d-flex gap-2 flex-wrap">
+            <span class="badge-gold-soft px-3 py-2">
                 <?= htmlspecialchars($show['screen_type']) ?>
             </span>
-            <span class="badge bg-dark border border-secondary text-light px-3 py-2">
+            <span class="badge-dark-clean px-3 py-2">
                 <?= htmlspecialchars($show['certificate'] ?: 'UA') ?>
             </span>
         </div>
@@ -106,21 +108,21 @@ include __DIR__ . '/includes/header.php';
     <div class="row g-4">
         <!-- Seat Map Column -->
         <div class="col-lg-8">
-            <div class="seat-booking-container" 
+            <div class="seat-booking-container"
                  id="seatGrid"
-                 data-show-id="<?= $show['id'] ?>"
-                 data-regular-price="<?= $show['regular_price'] ?>"
-                 data-premium-price="<?= $show['premium_price'] ?>"
-                 data-recliner-price="<?= $show['recliner_price'] ?>"
+                 data-show-id="<?= (int)$show['id'] ?>"
+                 data-regular-price="<?= htmlspecialchars($show['regular_price']) ?>"
+                 data-premium-price="<?= htmlspecialchars($show['premium_price']) ?>"
+                 data-recliner-price="<?= htmlspecialchars($show['recliner_price']) ?>"
                  data-fee="35.00">
 
-                <!-- Minimal Cinema Screen -->
+                <!-- Curved Luxury Gold Cinema Screen -->
                 <div class="cinema-screen-wrap">
                     <div class="cinema-screen-curve"></div>
-                    <div class="cinema-screen-label"><i class="bi bi-tv me-1"></i>SCREEN THIS WAY</div>
+                    <div class="cinema-screen-label"><i class="bi bi-tv me-1 text-gold"></i>SCREEN THIS WAY</div>
                 </div>
 
-                <!-- Tiers & Rows -->
+                <!-- Seat Tiers & Rows -->
                 <div class="seat-layout-matrix">
                     <?php
                     $lastType = null;
@@ -128,9 +130,9 @@ include __DIR__ . '/includes/header.php';
                         $currentType = $rowGroup['type'];
                         if ($currentType !== $lastType):
                             $tierNames = [
-                                'recliner' => 'Luxury Recliners',
-                                'premium'  => 'Prime Premium',
-                                'regular'  => 'Standard Regular'
+                                'recliner' => 'Luxury Gold Recliners',
+                                'premium'  => 'Prime Executive',
+                                'regular'  => 'Standard Classic'
                             ];
                             $tierPrices = [
                                 'recliner' => $show['recliner_price'],
@@ -140,7 +142,7 @@ include __DIR__ . '/includes/header.php';
                     ?>
                             <div class="seat-tier-header <?= $lastType !== null ? 'mt-4' : '' ?>">
                                 <span class="seat-tier-title">
-                                    <i class="bi bi-star-fill text-warning me-1"></i>
+                                    <i class="bi bi-gem text-gold me-1"></i>
                                     <?= $tierNames[$currentType] ?? ucfirst($currentType) ?>
                                 </span>
                                 <span class="seat-tier-price"><?= format_currency($tierPrices[$currentType] ?? 0) ?></span>
@@ -149,27 +151,24 @@ include __DIR__ . '/includes/header.php';
                             $lastType = $currentType;
                         endif;
                     ?>
-
-                        <div class="seat-row" data-row="<?= $rowLabel ?>">
-                            <span class="row-label"><?= $rowLabel ?></span>
+                        <div class="seat-row" data-row="<?= htmlspecialchars($rowLabel) ?>">
+                            <span class="row-label"><?= htmlspecialchars($rowLabel) ?></span>
                             <?php foreach ($rowGroup['seats'] as $seat): ?>
-                                <?php 
-                                    $isBooked = in_array((int)$seat['id'], $bookedSeatIds);
-                                ?>
-                                <div class="seat <?= $seat['seat_type'] ?> <?= $isBooked ? 'booked' : '' ?>"
-                                     data-seat-id="<?= $seat['id'] ?>"
+                                <?php $isBooked = in_array((int)$seat['id'], $bookedSeatIds); ?>
+                                <div class="seat <?= htmlspecialchars($seat['seat_type']) ?> <?= $isBooked ? 'booked' : '' ?>"
+                                     data-seat-id="<?= (int)$seat['id'] ?>"
                                      data-seat-code="<?= htmlspecialchars($seat['seat_code']) ?>"
                                      data-seat-type="<?= htmlspecialchars($seat['seat_type']) ?>"
                                      title="<?= htmlspecialchars($seat['seat_code']) ?> (<?= ucfirst($seat['seat_type']) ?> - ₹<?= number_format($tierPrices[$seat['seat_type']] ?? 0) ?>)">
                                     <?= htmlspecialchars($seat['seat_number']) ?>
                                 </div>
                             <?php endforeach; ?>
-                            <span class="row-label"><?= $rowLabel ?></span>
+                            <span class="row-label"><?= htmlspecialchars($rowLabel) ?></span>
                         </div>
                     <?php endforeach; ?>
                 </div>
 
-                <!-- Seat Status Legend -->
+                <!-- Legend -->
                 <div class="seat-legend">
                     <div class="legend-item">
                         <div class="legend-box legend-available"></div>
@@ -181,37 +180,49 @@ include __DIR__ . '/includes/header.php';
                     </div>
                     <div class="legend-item">
                         <div class="legend-box legend-booked"></div>
-                        <span>Booked</span>
+                        <span>Reserved / Sold</span>
                     </div>
                     <div class="legend-item">
-                        <span class="badge bg-dark border border-warning text-warning fs-xs">Gold Line</span>
+                        <span class="badge-gold-soft fs-xs">Gold Trim</span>
                         <span>Recliner Class</span>
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- Booking Summary & Submission Column -->
+        <!-- Booking Summary & 10-Min Hold Notice Column -->
         <div class="col-lg-4">
             <div class="booking-summary-card position-sticky" style="top: 84px;">
                 <h5 class="text-white fw-bold mb-3 pb-2 border-bottom border-secondary border-opacity-25" style="font-size: 1.1rem;">
                     Booking Summary
                 </h5>
 
+                <!-- 10-Minute Hold Info Strip -->
+                <div class="seat-timer-box mb-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <i class="bi bi-clock-history text-gold fs-5"></i>
+                        <div>
+                            <span class="text-white fw-bold d-block fs-xs">10-Minute Seat Lock</span>
+                            <span class="text-secondary" style="font-size: 0.7rem;">Hold timer activates at checkout</span>
+                        </div>
+                    </div>
+                    <div class="seat-timer-digits" id="seatWindowPreview">10:00</div>
+                </div>
+
                 <div class="d-flex align-items-center gap-3 mb-3">
-                    <img src="<?= movie_poster_url($show['poster_url']) ?>" alt="" style="width: 52px; height: 74px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border);" onerror="this.onerror=null; this.src='<?= asset_url('images/poster-placeholder.svg') ?>';">
+                    <img src="<?= movie_poster_url($show['poster_url']) ?>" alt="<?= htmlspecialchars($show['movie_title']) ?>" style="width: 52px; height: 76px; aspect-ratio: 2/3; object-fit: cover; border-radius: 6px; border: 1px solid var(--accent-border);" onerror="this.onerror=null; this.src='<?= asset_url('images/poster-placeholder.svg') ?>';">
                     <div>
                         <h6 class="text-white fw-bold mb-1" style="font-size: 0.95rem;"><?= htmlspecialchars($show['movie_title']) ?></h6>
                         <small class="text-secondary d-block"><?= htmlspecialchars($show['theatre_name']) ?></small>
-                        <small class="text-light"><?= format_date($show['show_date'], 'd M') ?>, <?= format_time($show['show_time']) ?></small>
+                        <small class="text-gold-light"><?= format_date($show['show_date'], 'd M') ?>, <?= format_time($show['show_time']) ?></small>
                     </div>
                 </div>
 
                 <div class="mb-3">
                     <div class="d-flex justify-content-between align-items-center small text-secondary mb-1">
-                        <span>Selected Seats (<span id="selectedSeatCount" class="text-white fw-bold">0</span>):</span>
+                        <span>Selected Seats (<span id="selectedSeatCount" class="text-gold-light fw-bold">0</span>/8):</span>
                     </div>
-                    <div id="selectedSeatList" class="p-2 rounded bg-black bg-opacity-50 border border-secondary border-opacity-25" style="min-height: 48px;">
+                    <div id="selectedSeatList" class="p-2 rounded bg-surface border border-secondary border-opacity-25" style="min-height: 46px;">
                         <span class="text-secondary small fst-italic">No seats selected yet</span>
                     </div>
                 </div>
@@ -219,45 +230,44 @@ include __DIR__ . '/includes/header.php';
                 <div class="price-breakdown small pt-2 border-top border-secondary border-opacity-25 mb-4">
                     <div class="d-flex justify-content-between text-secondary mb-1">
                         <span>Ticket(s) Subtotal</span>
-                        <span id="summarySubtotal" class="text-white">₹0.00</span>
+                        <span id="summarySubtotal" class="text-white num-font">₹0.00</span>
                     </div>
                     <div class="d-flex justify-content-between text-secondary mb-1">
                         <span>Convenience Fee</span>
-                        <span id="summaryFee" class="text-white">₹0.00</span>
+                        <span id="summaryFee" class="text-white num-font">₹0.00</span>
                     </div>
                     <div class="d-flex justify-content-between text-secondary mb-1">
                         <span>GST / Taxes (18%)</span>
-                        <span id="summaryTax" class="text-white">₹0.00</span>
+                        <span id="summaryTax" class="text-white num-font">₹0.00</span>
                     </div>
                     <div class="d-flex justify-content-between text-white fw-bold fs-6 pt-2 border-top border-secondary border-opacity-25 mt-2">
                         <span>Grand Total</span>
-                        <span id="summaryGrandTotal" class="text-danger">₹0.00</span>
+                        <span id="summaryGrandTotal" class="text-gold-light num-font">₹0.00</span>
                     </div>
                 </div>
 
-                <!-- Form to Submit to backend/booking-process.php -->
                 <form action="<?= base_url('backend/booking-process.php') ?>" method="POST" id="seatBookingForm">
                     <?= csrf_input() ?>
-                    <input type="hidden" name="show_id" value="<?= $show['id'] ?>">
+                    <input type="hidden" name="show_id" value="<?= (int)$show['id'] ?>">
                     <input type="hidden" name="selected_seats" id="hiddenSelectedSeats" value="[]">
 
                     <?php if (is_logged_in()): ?>
-                        <button type="submit" class="btn btn-accent w-100 py-2" id="btnProceedToPayment" disabled>
+                        <button type="submit" class="btn btn-gold w-100 py-2" id="btnProceedToPayment" disabled>
                             Select Seats to Proceed
                         </button>
                     <?php else: ?>
-                        <div class="alert alert-dark border-secondary text-warning small mb-3">
-                            <i class="bi bi-info-circle me-1"></i> You will be asked to sign in before final checkout.
+                        <div class="p-2 rounded bg-surface border border-gold text-gold-light fs-xs mb-3">
+                            <i class="bi bi-info-circle me-1"></i> You will be asked to sign in before finalizing checkout.
                         </div>
-                        <button type="submit" class="btn btn-accent w-100 py-2" id="btnProceedToPayment" disabled>
-                            Sign In & Proceed
+                        <button type="submit" class="btn btn-gold w-100 py-2" id="btnProceedToPayment" disabled>
+                            Sign In &amp; Proceed
                         </button>
                     <?php endif; ?>
                 </form>
 
                 <div class="text-center mt-3">
                     <span class="text-secondary fs-xs">
-                        <i class="bi bi-shield-check text-success me-1"></i>Seats are locked securely upon confirmation
+                        <i class="bi bi-shield-check text-gold me-1"></i>Protected by MySQL row-level locking
                     </span>
                 </div>
             </div>

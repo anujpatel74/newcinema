@@ -7,7 +7,7 @@ require_once __DIR__ . '/../includes/functions.php';
 
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $token = $_POST['csrf_token'] ?? '';
     if (!verify_csrf($token)) {
         set_flash('danger', 'Security token expired. Please try submitting again.');
@@ -122,6 +122,74 @@ switch ($action) {
         logout_user();
         set_flash('info', 'You have been signed out successfully.');
         redirect(base_url('index.php'));
+        break;
+
+    case 'update_profile':
+        if (!is_logged_in()) {
+            redirect(base_url('login.php'));
+        }
+        $userId = (int)$_SESSION['user_id'];
+        $fullName = trim($_POST['full_name'] ?? '');
+        $email = trim($_POST['email'] ?? '');
+        $phone = trim($_POST['phone'] ?? '');
+
+        if (empty($fullName) || empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            set_flash('danger', 'Please enter a valid full name and email address.');
+            redirect(base_url('my-bookings.php?tab=settings'));
+        }
+
+        $chk = $pdo->prepare("SELECT id FROM users WHERE email = ? AND id != ? LIMIT 1");
+        $chk->execute([$email, $userId]);
+        if ($chk->fetch()) {
+            set_flash('danger', 'That email address is already registered to another account.');
+            redirect(base_url('my-bookings.php?tab=settings'));
+        }
+
+        $upd = $pdo->prepare("UPDATE users SET full_name = ?, email = ?, phone = ? WHERE id = ?");
+        $upd->execute([$fullName, $email, $phone, $userId]);
+
+        $_SESSION['user_name'] = $fullName;
+        $_SESSION['user_email'] = $email;
+
+        set_flash('success', 'Your profile details were updated successfully.');
+        redirect(base_url('my-bookings.php?tab=settings'));
+        break;
+
+    case 'change_password':
+        if (!is_logged_in()) {
+            redirect(base_url('login.php'));
+        }
+        $userId = (int)$_SESSION['user_id'];
+        $currentPass = $_POST['current_password'] ?? '';
+        $newPass = $_POST['new_password'] ?? '';
+        $confirmPass = $_POST['confirm_password'] ?? '';
+
+        $uStmt = $pdo->prepare("SELECT password FROM users WHERE id = ? LIMIT 1");
+        $uStmt->execute([$userId]);
+        $userRow = $uStmt->fetch();
+
+        if (!$userRow || !password_verify($currentPass, $userRow['password'])) {
+            set_flash('danger', 'Your current password is incorrect.');
+            redirect(base_url('my-bookings.php?tab=settings'));
+        }
+
+        if (strlen($newPass) < 6) {
+            set_flash('danger', 'New password must be at least 6 characters long.');
+            redirect(base_url('my-bookings.php?tab=settings'));
+        }
+
+        if ($newPass !== $confirmPass) {
+            set_flash('danger', 'New password and confirmation do not match.');
+            redirect(base_url('my-bookings.php?tab=settings'));
+        }
+
+        $newHash = password_hash($newPass, PASSWORD_DEFAULT);
+        $upd = $pdo->prepare("UPDATE users SET password = ? WHERE id = ?");
+        $upd->execute([$newHash, $userId]);
+
+        session_regenerate_id(true);
+        set_flash('success', 'Your password has been updated securely.');
+        redirect(base_url('my-bookings.php?tab=settings'));
         break;
 
     default:

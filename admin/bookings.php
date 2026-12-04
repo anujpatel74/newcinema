@@ -50,19 +50,30 @@ include __DIR__ . '/includes/header.php';
         <p class="text-secondary small mb-0">Total of <?= count($bookings) ?> ticket transactions recorded</p>
     </div>
 
-    <form class="d-flex" action="" method="GET">
-        <div class="input-group">
-            <input type="text" name="q" class="form-control cinematic-input" placeholder="Search ref, customer, movie..." value="<?= htmlspecialchars($search) ?>">
-            <button class="btn btn-danger" type="submit" style="background: linear-gradient(135deg, #ff0055 0%, #7928ca 100%); border: none;">
-                <i class="bi bi-search"></i>
-            </button>
-        </div>
-    </form>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <select class="form-select form-select-sm cinematic-input" style="width: 155px;" data-table-filter="#adminBookingsTable">
+            <option value="">All Status</option>
+            <option value="confirmed">Confirmed</option>
+            <option value="pending">Pending</option>
+            <option value="payment_failed">Payment Failed</option>
+            <option value="expired">Hold Expired</option>
+            <option value="cancelled">Cancelled</option>
+        </select>
+
+        <form class="d-flex" action="" method="GET">
+            <div class="input-group input-group-sm">
+                <input type="text" name="q" class="form-control cinematic-input" placeholder="Search ref, customer, movie..." value="<?= htmlspecialchars($search) ?>" data-table-search="#adminBookingsTable">
+                <button class="btn btn-admin-gold" type="submit">
+                    <i class="bi bi-search"></i>
+                </button>
+            </div>
+        </form>
+    </div>
 </div>
 
 <div class="admin-card">
     <div class="table-responsive">
-        <table class="table admin-table">
+        <table class="table admin-table admin-data-table" id="adminBookingsTable" data-page-size="10">
             <thead>
                 <tr>
                     <th>Ref / Date</th>
@@ -82,7 +93,7 @@ include __DIR__ . '/includes/header.php';
                     </tr>
                 <?php else: ?>
                     <?php foreach ($bookings as $b): ?>
-                        <tr>
+                        <tr data-filter-val="<?= htmlspecialchars($b['booking_status']) ?>">
                             <td>
                                 <strong class="text-white font-monospace d-block"><?= htmlspecialchars($b['booking_reference']) ?></strong>
                                 <small class="text-secondary"><?= format_date($b['created_at'], 'd M, H:i') ?></small>
@@ -97,7 +108,7 @@ include __DIR__ . '/includes/header.php';
                             </td>
                             <td>
                                 <span class="text-light"><?= format_date($b['show_date'], 'D, d M') ?></span>
-                                <div class="text-danger fw-bold fs-xs"><?= format_time($b['show_time']) ?></div>
+                                <div class="text-gold-light fw-bold fs-xs font-monospace"><?= format_time($b['show_time']) ?></div>
                             </td>
                             <td>
                                 <span class="badge bg-dark border border-secondary text-light">
@@ -105,12 +116,18 @@ include __DIR__ . '/includes/header.php';
                                 </span>
                             </td>
                             <td>
-                                <strong class="text-danger"><?= format_currency($b['grand_total']) ?></strong>
+                                <strong class="text-gold-light font-monospace"><?= format_currency($b['grand_total']) ?></strong>
                                 <small class="text-secondary d-block fs-xs text-uppercase"><?= htmlspecialchars($b['payment_method'] ?? 'card') ?></small>
                             </td>
                             <td>
                                 <?php if ($b['booking_status'] === 'confirmed'): ?>
                                     <span class="badge bg-success bg-opacity-25 text-success">Confirmed</span>
+                                <?php elseif ($b['booking_status'] === 'pending'): ?>
+                                    <span class="badge bg-warning bg-opacity-25 text-warning">Pending</span>
+                                <?php elseif ($b['booking_status'] === 'payment_failed'): ?>
+                                    <span class="badge bg-danger bg-opacity-25 text-danger">Payment Failed</span>
+                                <?php elseif ($b['booking_status'] === 'expired'): ?>
+                                    <span class="badge bg-secondary bg-opacity-25 text-secondary">Hold Expired</span>
                                 <?php else: ?>
                                     <span class="badge bg-danger bg-opacity-25 text-danger">Cancelled</span>
                                 <?php endif; ?>

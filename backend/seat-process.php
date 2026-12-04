@@ -19,12 +19,23 @@ try {
     $pdo = getDBConnection();
 
     if ($action === 'get_booked_seats') {
-        // Fetch all seat IDs that are booked for this specific show
+        // Automatically release expired pending holds
+        $pdo->exec("
+            UPDATE bookings 
+            SET booking_status = 'expired', payment_status = 'failed' 
+            WHERE booking_status = 'pending' AND expires_at IS NOT NULL AND expires_at < NOW()
+        ");
+
+        // Fetch all seat IDs that are booked or currently held under active checkout
         $stmt = $pdo->prepare("
             SELECT bs.seat_id, bs.seat_code 
             FROM booking_seats bs
             JOIN bookings b ON bs.booking_id = b.id
-            WHERE bs.show_id = ? AND b.booking_status = 'confirmed'
+            WHERE bs.show_id = ? 
+              AND (
+                  b.booking_status = 'confirmed' 
+                  OR (b.booking_status = 'pending' AND b.expires_at > NOW())
+              )
         ");
         $stmt->execute([$showId]);
         $bookedRows = $stmt->fetchAll();

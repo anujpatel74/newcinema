@@ -41,6 +41,20 @@ if ! apache2ctl configtest; then
 fi
 echo "[ENTRYPOINT] Apache syntax OK."
 
-# 4. Start Apache web server in foreground
+# 4. Optional: Run pending database migrations automatically if MySQL environment exists
+if [ -n "$MYSQLHOST" ] || [ -n "$DB_HOST" ] || [ -n "$DATABASE_URL" ]; then
+    echo "[ENTRYPOINT] Database environment variables detected. Checking migrations..."
+    php /var/www/html/database/migrate.php || echo "[ENTRYPOINT WARNING] Migration runner returned non-zero code. Proceeding to web server..."
+fi
+
+# 5. Normalize arguments and start Apache web server in foreground
+if [ "$1" = "/usr/local/bin/docker-entrypoint.sh" ] || [ "$1" = "docker-entrypoint.sh" ]; then
+    shift
+fi
+
+if [ $# -eq 0 ]; then
+    set -- apache2-foreground
+fi
+
 echo "[ENTRYPOINT] Launching Apache in foreground mode on port ${APP_PORT}..."
 exec "$@"

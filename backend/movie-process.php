@@ -27,6 +27,23 @@ function get_coming_soon_movies(int $limit = 6): array {
     return $stmt->fetchAll();
 }
 
+function get_trending_movies(int $limit = 5): array {
+    $pdo = getDBConnection();
+    $stmt = $pdo->prepare("
+        SELECT m.*, COUNT(b.id) AS booking_count 
+        FROM movies m
+        LEFT JOIN shows s ON s.movie_id = m.id
+        LEFT JOIN bookings b ON b.show_id = s.id AND b.booking_status = 'confirmed'
+        WHERE m.status = 'now_showing'
+        GROUP BY m.id
+        ORDER BY booking_count DESC, m.rating DESC
+        LIMIT ?
+    ");
+    $stmt->bindValue(1, $limit, PDO::PARAM_INT);
+    $stmt->execute();
+    return $stmt->fetchAll();
+}
+
 function get_all_movies(?string $status = null, ?string $genre = null, ?string $language = null, ?string $search = null): array {
     $pdo = getDBConnection();
     $sql = "SELECT * FROM movies WHERE 1=1";
@@ -133,5 +150,34 @@ function get_movie_theatre_shows(int $movieId, string $showDate, ?int $cityId = 
     }
 
     return array_values($grouped);
+}
+
+/**
+ * Aggregate real genre counts directly from the movies table
+ */
+function get_genre_summary(int $limit = 8): array {
+    $pdo = getDBConnection();
+    $rows = $pdo->query("SELECT genre FROM movies")->fetchAll(PDO::FETCH_COLUMN);
+    $counts = [];
+
+    foreach ($rows as $genreList) {
+        foreach (explode(',', (string)$genreList) as $part) {
+            $g = trim($part);
+            if ($g !== '') {
+                $counts[$g] = ($counts[$g] ?? 0) + 1;
+            }
+        }
+    }
+
+    arsort($counts);
+    return array_slice($counts, 0, $limit, true);
+}
+
+/**
+ * Fetch distinct active languages present in movies table
+ */
+function get_available_languages(): array {
+    $pdo = getDBConnection();
+    return $pdo->query("SELECT DISTINCT language FROM movies WHERE language IS NOT NULL AND language != '' ORDER BY language ASC")->fetchAll(PDO::FETCH_COLUMN);
 }
 

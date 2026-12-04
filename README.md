@@ -1,260 +1,245 @@
-# CINEMA BOOKING – FULL-STACK MOVIE TICKET BOOKING SYSTEM
+# CINEMA BOOKING – FULL-STACK MOVIE TICKET BOOKING SYSTEM (BCA COLLEGE PROJECT)
 
-CINEMA BOOKING is an enterprise-grade, modern, and fully-featured Movie Ticket Booking Web Application designed with a sleek dark cinematic aesthetic (deep navy/black backdrop, purple and crimson red glowing accents, premium glassmorphism elements, and smooth micro-animations).
-
----
-
-## 1. TECHNOLOGY STACK
-
-- **Frontend:**
-  - **HTML5:** Semantic structure, accessible markup, and SVG iconography.
-  - **CSS3:** Custom design system (`assets/css/style.css`, `assets/css/responsive.css`, `assets/css/admin.css`).
-  - **Bootstrap 5.3.3:** Responsive flex grid, modals, offcanvas navigation, tooltips, and badges.
-  - **JavaScript (Vanilla ES6+):** Clean separation of concerns (`main.js`, `booking.js`, `seats.js`, `validation.js`).
-- **Backend:**
-  - **Core PHP 8.2+:** Object-oriented PDO database layer, secure session management, `password_hash()` with `PASSWORD_DEFAULT`, prepared statements, and transactional locking.
-  - **MySQL 8.0+ / MariaDB:** Relational database schema with foreign keys, unique constraints, and concurrency indexing.
-  - **Web Server:** Apache 2.4 with `mod_rewrite`, `mod_headers`, `mod_expires`, and `mpm_prefork`.
-- **Target Deployment Platform:**
-  - **Railway.app:** Native Docker containerization, dynamic `$PORT` binding, and managed MySQL integration.
-  - **Local Development:** XAMPP / Localhost (PHP 8.2 + MySQL).
+**CINEMA BOOKING** is a full-stack Movie Ticket Booking Web Application built with Core PHP, MySQL/MariaDB, Bootstrap 5, and Vanilla JavaScript for academic demonstration (BCA practical & viva examination). It features a custom **Luxury Cinema Gold** dark interface (`#080808` deep black canvas, `#151515` charcoal surfaces, `#1A1A1D` cards, `#C69B45` champagne gold primary accent, and `#E5C77E` soft gold highlights), a **Dual-Mode Indian Payment System** (Offline **Academic Demo Mode** for UPI QR/VPA, RuPay 3D-Secure OTP, NetBanking + Real **Razorpay Checkout SDK** HMAC-SHA256 verification), **10-minute pessimistic seat-hold concurrency**, and printable digital boarding passes with QR verification.
 
 ---
 
-## 2. PROJECT ARCHITECTURE
+## 1. KEY FEATURES
+
+- **Cinematic Discovery & Search:**
+  - Full-width homepage hero slider (`assets/js/hero-slider.js`) with auto-pause on hover/hidden tab, swipe support, keyboard navigation, and 3D poster framing, alongside **Now Showing**, **Trending Movies**, **Coming Soon**, **Browse by Genre**, and **Why Choose Cinema Booking?**.
+  - Genre, language, and release-status filtering (`movies.php`), plus live AJAX title suggestions (`assets/js/movie-search.js`) backed by local catalog + optional TMDB API integration.
+- **Interactive Multiplex Seat Booking:**
+  - City & multiplex theatre discovery (`theatres.php`), date/showtime selection (`movie-details.php`, `booking.php`), and live interactive seat grid (`seats.php`).
+  - Categorized seating tiers (**Luxury Recliners**, **Prime Premium**, **Standard Regular**) with automatic calculation of subtotal, ₹35 convenience fee, and **18% GST**.
+- **Indian Payment Hub & Razorpay Integration (`payment.php`):**
+  - **UPI & Dynamic QR Code:** NPCI-style live UPI QR code (`upi://pay?...`) and VPA entry (`@okhdfcbank`, `@okaxis`, `@paytm`, `@ybl`) plus 1-click Viva QR payment simulation.
+  - **RuPay / Visa / Mastercard Cards:** Automatic card network detection, live card preview, 1-click RuPay test card autofill, and an interactive **Bank 3D-Secure OTP** modal.
+  - **Indian NetBanking:** Quick-select grid for SBI, HDFC, ICICI, Axis, PNB, Kotak + dropdown for 50+ Indian banks.
+  - **Razorpay Checkout SDK:** Official `checkout.razorpay.com/v1/checkout.js` modal with server-side Order creation (`config/razorpay.php`), HMAC-SHA256 verification (`backend/razorpay-verify.php`), and webhook handler (`backend/razorpay-webhook.php`).
+- **Concurrency Safety & Digital Tickets:**
+  - **10-Minute Seat Hold (`FOR UPDATE`):** Pending bookings temporarily lock selected seats and automatically release them once `expires_at` passes.
+  - **Digital Boarding Pass (`ticket.php`) & History (`my-bookings.php`):** Perforated cinema pass showing seat codes, payment reference, QR turnstile pass, and `@media print` support.
+- **Role-Based Admin Portal (`admin/`):**
+  - Discreetly accessible via a subtle footer cinema-reel icon (`footer-stealth-icon` in `includes/footer.php`) without cluttering the customer navbar.
+  - Dashboard analytics, Movie/Theatre/Screen/Show CRUD, booking inspection, cancellation, and customer management.
+
+---
+
+## 2. TECHNOLOGY STACK
+
+- **Frontend:** HTML5, CSS3 (`assets/css/style.css`, `responsive.css`, `admin.css`), Bootstrap 5.3.3, Bootstrap Icons 1.11.3, Vanilla ES6 JavaScript (`hero-slider.js`, `main.js`, `booking.js`, `movie-search.js`, `seats.js`, `validation.js`).
+- **Backend:** Core PHP 8.2+ (PDO prepared statements, transactional locking, CSRF protection, `password_hash()` / `hash_equals()`).
+- **Database:** MySQL 8.0+ / MariaDB with foreign-key constraints, concurrency indexes, and versioned SQL migrations.
+- **Deployment:** Local PHP Built-in Server / XAMPP (Apache + MySQL) and production Docker containerization (`Dockerfile`, `railway.json`) for Railway.app.
+
+---
+
+## 3. PROJECT ARCHITECTURE
 
 ```text
 movie-ticket/
 │
-├── index.php                 # Homepage with Hero Slider, Now Showing & Coming Soon
-├── movies.php                # Movie Listing with Genre, Language & Status Filters
-├── movie-details.php         # Movie Information, Trailer Modal & Date/Showtime Selector
-├── theatres.php              # Multiplex Theatres Directory & Active Schedules
-├── booking.php               # Multi-step Flow (Movie -> City -> Theatre -> Show)
-├── seats.php                 # Real-time Interactive Seat Map (Recliner, Premium, Regular)
-├── payment.php               # Multi-Method Demo Gateway (Card, UPI QR, NetBanking)
-├── confirmation.php          # Booking Confirmation & Summary Pass
-├── my-bookings.php           # Customer Booking History with Cancellation
-├── ticket.php                # Perforated Digital Boarding Pass with Barcode & QR
-├── login.php                 # Customer Authentication (with One-Click Demo Fill)
-├── register.php              # Customer Account Registration
-├── logout.php                # Customer Session Sign-Out
+├── index.php                     # Homepage: Hero Slider, Now Showing, Trending, Coming Soon, Genres
+├── movies.php                    # Movie Catalog with Search, Status, Genre & Language Filters
+├── movie-details.php             # Synopsis, Cast & Crew, Trailer Modal & Date/Showtime Selector
+├── theatres.php                  # City Multiplex Directory & Running Shows
+├── booking.php                   # Multi-step Showtime Finder (Movie -> City -> Theatre -> Show)
+├── seats.php                     # Interactive Seat Layout Grid & 10-Min Hold Price Summary
+├── payment.php                   # Dual-Mode Payment Hub (Academic Demo Mode + Real Razorpay SDK)
+├── confirmation.php              # Verified / Demo Booking Confirmation Summary
+├── my-bookings.php               # Upcoming, History, Cancelled Bookings & Account Settings
+├── ticket.php                    # Printable & PNG-Downloadable Digital Pass with QR Verification
+├── login.php                     # Customer Login (with 1-Click Demo Credentials Fill)
+├── register.php                  # Customer Account Registration
+├── logout.php                    # Customer Session Logout
 │
-├── auth/                     # Alternative Auth Route Handlers
-│   ├── login.php
-│   ├── register.php
-│   └── logout.php
+├── auth/                         # Alternative Auth Entrypoints (login.php, register.php, logout.php)
 │
-├── admin/                    # Administrative Control Portal
-│   ├── includes/
-│   │   ├── auth-check.php    # Admin Authorization Middleware
-│   │   ├── header.php        # Admin Navbar & Styling
-│   │   ├── sidebar.php       # Admin Sidebar Navigation
-│   │   └── footer.php
-│   ├── index.php             # Admin Dashboard (Live Revenue, Bookings & Charts)
-│   ├── login.php             # Admin Authentication (Session Fixation Protected)
-│   ├── logout.php            # Admin Logout
-│   ├── profile.php           # Admin Profile & Password Security Management
-│   ├── movies.php            # Full CRUD: Add, Edit, Delete Movies & Trailers
-│   ├── theatres.php          # Manage Venues & Multiplex Locations
-│   ├── screens.php           # Manage Auditoriums & 60-Seat Matrix Generation
-│   ├── shows.php             # Schedule Showtimes & Tier Pricing
-│   ├── bookings.php          # Inspect Orders, Cancel & Release Seats
-│   └── users.php             # Customer Management & Account Status Toggle
+├── admin/                        # Administrative Control Portal
+│   ├── includes/                 # Admin auth-check, header, sidebar, footer
+│   ├── index.php                 # Admin Dashboard (Revenue, Bookings & Analytics)
+│   ├── login.php                 # Admin Sign In (Session Fixation Protected)
+│   ├── logout.php                # Admin Logout
+│   ├── profile.php               # Admin Profile & Password Update
+│   ├── movies.php                # Movie Catalog CRUD
+│   ├── theatres.php              # Multiplex Venues CRUD
+│   ├── screens.php               # Auditoriums & Seat Matrix Management
+│   ├── shows.php                 # Showtime Scheduling & Tier Pricing
+│   ├── bookings.php              # Orders, Payment Status & Cancellations
+│   └── users.php                 # Customer Accounts Management
 │
-├── backend/                  # Dedicated Server Processing Endpoints
-│   ├── auth-process.php      # Login, Register, Session Regeneration & CSRF Check
-│   ├── movie-process.php     # Query Catalog, Genres, Schedules & Dates
-│   ├── booking-process.php   # Authoritative Server Price Calculation & Seat Lock
-│   ├── seat-process.php      # JSON API: Live Booked Seats for Screen Layout
-│   ├── payment-process.php   # Transactional Checkout, Race Condition Protection
-│   └── ticket-process.php    # Ticket Retrieval & Booking Cancellation Logic
+├── backend/                      # Server Processing Endpoints
+│   ├── auth-process.php          # Auth Handler with CSRF & Session Regeneration
+│   ├── movie-process.php         # Movie Queries, Trending Aggregation & Schedule Lookups
+│   ├── booking-process.php       # Pessimistic Seat Lock (FOR UPDATE), 10m Hold & Razorpay Order
+│   ├── payment-process.php       # Academic Demo Payment Validator & Transaction Processor (DEMO-*)
+│   ├── razorpay-verify.php       # HMAC-SHA256 Razorpay Signature Verifier
+│   ├── razorpay-webhook.php      # Webhook Listener (order.paid, payment.captured, payment.failed)
+│   ├── seat-process.php          # JSON API: Live Booked & Held Seats
+│   └── ticket-process.php        # Ticket Retrieval & Seat-Releasing Cancellation
 │
-├── bin/                      # CLI Administration Utilities
-│   └── admin-cli.php         # CLI tool to create, reset, and list administrators
+├── bin/
+│   └── admin-cli.php             # CLI Utility to Create, Reset, and List Admin Accounts
 │
 ├── config/
-│   ├── database.php          # PDO Connection Manager (Railway, Docker, and XAMPP support)
-│   └── tmdb.php              # TMDB API Server Proxy Client
+│   ├── database.php              # PDO Manager (Auto-detects Localhost/XAMPP vs Docker/Railway)
+│   ├── razorpay.php              # Razorpay API Client & Signature Verification Helpers
+│   └── tmdb.php                  # TMDB API Proxy Client
 │
 ├── database/
-│   ├── cinema_booking.sql    # Clean baseline schema for fresh development installs
-│   ├── migrate.php           # Safe, idempotent migration runner
-│   ├── backup.php            # Automated database backup utility
+│   ├── cinema_booking.sql        # Baseline Database Schema & Seed
+│   ├── migrate.php               # Idempotent Migration Runner
+│   ├── backup.php                # Timestamped SQL Backup Script
 │   └── migrations/
-│       ├── 001_create_tables.sql         # Non-destructive CREATE TABLE IF NOT EXISTS
-│       └── 002_seed_initial_catalog.sql  # Idempotent INSERT IGNORE master catalogue
+│       ├── 001_create_tables.sql                 # Core Schema Tables (IF NOT EXISTS)
+│       ├── 002_seed_initial_catalog.sql          # Initial Master Catalog & Demo Seed
+│       └── 003_add_razorpay_and_hold_columns.sql # Payment Gateway & Seat Hold Expiry Columns
 │
 ├── includes/
-│   ├── header.php            # Global Header, SEO Meta & Typography
-│   ├── navbar.php            # Fixed Frosted Navbar with City Selector
-│   ├── footer.php            # Cinematic Dark Footer & Social Links
-│   ├── functions.php         # Utility Helpers, CSRF, Secure Cookies, Currency
-│   └── auth-check.php        # Customer Authentication Route Guard
+│   ├── header.php                # Global HTML Head, Meta & Fonts
+│   ├── navbar.php                # Fixed Top Navbar with City Selector & Live Movie Search
+│   ├── footer.php                # Cinematic Footer + Discreet Admin Reel Icon
+│   ├── functions.php             # Security Helpers, CSRF, Sanitizers & Formatters
+│   └── auth-check.php            # Customer Route Guard
 │
 ├── assets/
-│   ├── css/
-│   │   ├── style.css         # Main Theme & Visual Components
-│   │   ├── responsive.css    # Breakpoints & Print Stylesheet
-│   │   └── admin.css         # Admin Portal Stylesheet
-│   └── js/
-│       ├── main.js           # Navbar, Alerts, Modals & Trailer Player
-│       ├── booking.js        # Filter Buttons & Date Pills Interactivity
-│       ├── seats.js          # Dynamic Seat Selection & Real-Time Price Calculation
-│       └── validation.js     # Form Validation & Interactive Card Mockup
+│   ├── css/                      # style.css, responsive.css, admin.css
+│   ├── images/                   # Brand Logo (cinema-logo.png), Favicon, Posters & Placeholders
+│   └── js/                       # hero-slider.js, main.js, booking.js, movie-search.js, seats.js, validation.js
 │
-├── Dockerfile                # Production Docker container (PHP 8.2 + Apache + MPM fix)
-├── docker-entrypoint.sh      # Railway dynamic $PORT entrypoint script
-├── railway.json              # Railway deployment manifest
-├── .dockerignore             # Docker build context exclusions
-├── .gitignore                # Git repository exclusions
-├── .env.example              # Environment variables template
-└── README.md                 # Project Documentation
+├── start-server.bat              # Windows Quick Launcher (PHP Built-in Server on 0.0.0.0:8000)
+├── Dockerfile                    # Production PHP 8.2 + Apache (mpm_prefork) Container
+├── docker-entrypoint.sh          # Dynamic $PORT Binding Entrypoint
+├── railway.json                  # Railway Deployment Manifest
+├── .env.example                  # Environment Variables Template
+└── README.md                     # Project Documentation
 ```
 
 ---
 
-## 3. RAILWAY.APP PRODUCTION DEPLOYMENT GUIDE
+## 4. QUICK START (LOCAL WINDOWS / XAMPP)
 
 ### Prerequisites
-- A [Railway.app](https://railway.com/) account.
-- This GitHub repository connected to your Railway account.
+- **XAMPP** (PHP 8.2+ and MySQL/MariaDB)
 
-### Step 1: Deploy from GitHub
-1. In your Railway dashboard, click **+ New Project** -> **Deploy from GitHub repo**.
-2. Select your repository: `movie-ticket`.
-3. Railway will detect `railway.json` and build the container using the root `Dockerfile`.
+### Step 1: Start MySQL
+Open **XAMPP Control Panel** and start **MySQL** (port `3306`).
 
-### Step 2: Add Railway MySQL Database
-1. In your Railway project canvas, click **+ New** -> **Database** -> **Add MySQL**.
-2. Connect the MySQL database service to your web application service. Railway will automatically inject the following environment variables into your application:
-   - `MYSQLHOST`
-   - `MYSQLPORT`
-   - `MYSQLDATABASE`
-   - `MYSQLUSER`
-   - `MYSQLPASSWORD`
-
-### Step 3: Configure Environment Variables
-In your Railway web application service settings under **Variables**, verify:
-
-| Variable Name | Required | Description |
-|:---|:---|:---|
-| `MYSQLHOST` | **Yes** | Injected automatically by Railway MySQL |
-| `MYSQLPORT` | **Yes** | Injected automatically by Railway MySQL |
-| `MYSQLDATABASE` | **Yes** | Injected automatically by Railway MySQL |
-| `MYSQLUSER` | **Yes** | Injected automatically by Railway MySQL |
-| `MYSQLPASSWORD` | **Yes** | Injected automatically by Railway MySQL |
-| `PORT` | **Yes** | Injected automatically by Railway (e.g. `8080`) |
-| `TMDB_API_KEY` | Optional | TMDB v3 API Key for search & movie details |
-| `TMDB_READ_TOKEN`| Optional | TMDB v4 Bearer Read Access Token |
-
-### Step 4: Run Safe Database Migrations
-Once both the web container and MySQL service are running on Railway:
-1. Open your web service in Railway -> select the **Shell** tab (or run `railway shell` locally).
-2. Execute the non-destructive migration runner:
+### Step 2: Import Schema & Run Migrations
+1. Create the database `cinema_booking` in phpMyAdmin (`http://localhost/phpmyadmin`), or import `database/cinema_booking.sql`.
+2. Run migrations safely via CLI:
    ```bash
    php database/migrate.php
    ```
-   *This safely applies `001_create_tables.sql` and `002_seed_initial_catalog.sql` without dropping any data or inserting duplicate rows.*
 
-### Step 5: Provision Your Production Administrator Account
-In the Railway Shell, create your superadmin account:
+### Step 3: Start the Web Server
+Run `start-server.bat` (or execute directly from the project folder):
 ```bash
-php bin/admin-cli.php create --username=admin --email=admin@yourdomain.com --name="Super Admin" --password="YourComplexPassword123!" --role=superadmin
+C:\xampp\php\php.exe -S 0.0.0.0:8000 -t d:\movie-ticket
 ```
+- **Local PC URL:** `http://localhost:8000`
+- **Same Wi-Fi Mobile / LAN URL:** `http://<your-local-ip>:8000`
 
-### Step 6: Generate Public Domain
-1. In your web service under **Settings** -> **Networking**, click **Generate Domain**.
-2. Open your new Railway URL to access the live application!
+*(Alternative XAMPP Apache setup: copy or link the project into `C:/xampp/htdocs/CINEMA-BOOKING/` and visit `http://localhost/CINEMA-BOOKING/`.)*
 
 ---
 
-## 4. APACHE MPM & RAILWAY PORT ARCHITECTURE
+## 5. DEMO CREDENTIALS & TESTING GUIDE
 
-### The Problem: AH00534
-Previous deployments failed with:
-```text
-AH00534: apache2: Configuration error: More than one MPM loaded.
-```
-This occurred because Debian Apache images package multiple MPM modules (`mpm_prefork`, `mpm_event`, `mpm_worker`). When more than one MPM is enabled in `/etc/apache2/mods-enabled/`, Apache crashes immediately.
+### Customer Account
+Use the **"Fill Demo User"** button on `login.php` or sign in directly:
+- **Email:** `john@example.com`
+- **Password:** `User@123`
 
-### The Solution:
-1. **Build-Time Enforcement:** The `Dockerfile` removes all MPM symlinks, explicitly disables `mpm_event` and `mpm_worker`, enables `mpm_prefork` (required for PHP), and validates syntax with `apache2ctl configtest` during the build.
-2. **Runtime Verification:** `docker-entrypoint.sh` verifies that exactly one `mpm_*.load` file exists before starting Apache.
-3. **Dynamic `$PORT` Binding:** Railway dynamically assigns an ephemeral port via `$PORT` (e.g. 7041, 8080). `docker-entrypoint.sh` rewrites `/etc/apache2/ports.conf` to `Listen 0.0.0.0:${PORT}` and updates the default virtual host `<VirtualHost *:${PORT}>`.
-
----
-
-## 5. DATABASE SAFETY, MIGRATIONS & BACKUPS
-
-### Database Migrations
-All schema updates are handled via versioned SQL files in `database/migrations/`:
-- `001_create_tables.sql`: Baseline schema using `CREATE TABLE IF NOT EXISTS` (Zero `DROP TABLE`).
-- `002_seed_initial_catalog.sql`: Initial catalogue using `INSERT IGNORE INTO`.
-
-To check status:
+### Administrator Account Management
+Create or reset administrator accounts securely using the CLI utility (`bin/admin-cli.php`):
 ```bash
-php database/migrate.php status
-```
+# Create a new administrator
+php bin/admin-cli.php create --username=admin --email=admin@example.com --name="Admin Name" --password="StrongPassword123!" --role=superadmin
 
-To run pending migrations:
-```bash
-php database/migrate.php
-```
-
-### Database Backups
-Before making changes in production, generate a full timestamped SQL dump:
-```bash
-php database/backup.php
-```
-*Dumps are saved to `database/backups/backup_cinema_booking_YYYYMMDD_HHMMSS.sql`, which is protected from web access by `.htaccess` and excluded from GitHub by `.gitignore`.*
-
----
-
-## 6. ADMINISTRATOR CLI & PASSWORD MANAGEMENT
-
-Never hardcode admin credentials in database dumps or Git commits.
-
-### Using the CLI Management Utility:
-```bash
-# Create an administrator:
-php bin/admin-cli.php create --username=admin --email=admin@example.com --name="Admin Name" --password="Password123!" [--role=superadmin]
-
-# Reset an administrator's password:
+# Reset an existing administrator password
 php bin/admin-cli.php reset-password --username=admin --password="NewPassword123!"
 
-# List all administrators:
+# List registered administrators
 php bin/admin-cli.php list
 ```
-
-### In-App Password Update:
-Authenticated administrators can update their password and profile at `/admin/profile.php` via the Admin Portal header dropdown or sidebar navigation.
+**Admin Portal Access:** Open `/admin/login.php` directly or click the discreet cinema-reel icon (`bi-camera-reels`) in the bottom-right corner of the footer next to *Secure Sessions*.
 
 ---
 
-## 7. LOCAL XAMPP SETUP GUIDE
+## 6. PAYMENT MODES: ACADEMIC DEMO VS. REAL RAZORPAY VERIFICATION
 
-### Step 1: Copy Files to XAMPP htdocs
-```text
-C:/xampp/htdocs/CINEMA-BOOKING/
-```
+To keep the platform safe, honest, and easy to demonstrate during college viva examinations, checkout ([payment.php](payment.php)) cleanly separates **Academic Demo Mode** from **Real Gateway Verification**:
 
-### Step 2: Start Apache and MySQL in XAMPP
-Open the **XAMPP Control Panel** and start **Apache** and **MySQL**.
+### A. Academic Demo Payment Mode (`backend/payment-process.php`)
+Designed for offline lab demonstrations without external internet dependencies:
+- **UPI & QR Demo:** Simulated VPA validation (`student@okhdfcbank`) and instant QR scan simulation.
+- **Card Demo + 3D-Secure OTP:** Live RuPay/Visa/Mastercard card preview, MM/YY & CVV validation, 1-click RuPay test card autofill, and simulated 3D-Secure Bank OTP modal (`123456`). Full card numbers and CVVs are **never stored** in MySQL (only `•••• •••• •••• last4`).
+- **NetBanking Demo:** Simulated authorization across SBI, HDFC, ICICI, Axis, PNB, Kotak, etc.
+- Stored transparently with `DEMO-*` transaction prefixes (`DEMO-UPI-...`, `DEMO-RUPAY-...`, `DEMO-NB-...`).
 
-### Step 3: Initialize Database
-Open phpMyAdmin (`http://localhost/phpmyadmin`), click **Import**, choose `database/cinema_booking.sql`, and click **Import**.
-
-### Step 4: Launch Local Website
-- Customer Website: `http://localhost/CINEMA-BOOKING/`
-- Admin Portal: `http://localhost/CINEMA-BOOKING/admin/`
+### B. Real Payment Verification Mode (`backend/razorpay-verify.php`)
+- Calls Razorpay Orders API (`POST https://api.razorpay.com/v1/orders`) in `backend/booking-process.php` during the 10-minute `FOR UPDATE` seat lock.
+- Launches official `checkout.razorpay.com/v1/checkout.js` modal.
+- Confirms booking **only** after server-side constant-time HMAC-SHA256 verification (`hash_equals(hash_hmac('sha256', "$orderId|$paymentId", RAZORPAY_KEY_SECRET), $signature)`) and supports asynchronous webhooks (`backend/razorpay-webhook.php`).
 
 ---
 
-## 8. SECURITY & PRODUCTION HARDENING
+## 7. BCA VIVA ARCHITECTURE & DATABASE RELATIONSHIPS
 
-- **Session Fixation Prevention:** Session IDs are regenerated via `session_regenerate_id(true)` upon successful user and admin authentication and sign-out.
-- **Secure Session Cookies:** `HttpOnly`, `SameSite=Lax`, and dynamic HTTPS detection are enforced.
-- **Sanitized Errors:** Database exceptions are logged to server error logs using `error_log()` and never exposed to clients.
-- **Access Control:** `.htaccess` blocks direct browser access to `.sql`, `.env`, `.bak`, `.log`, `.git`, and deployment configurations.
-- **Git Safety:** `.gitignore` and `.dockerignore` prevent session cookies, backups, and environment secrets from being committed.
+1. **Normalized MySQL Schema (11 Tables):**
+   - `cities` 1→N `theatres` 1→N `screens` 1→N `seats` (60 configured seats/screen: Recliner, Premium, Regular)
+   - `movies` & `screens` → `shows` (scheduled date/time + tier pricing)
+   - `users` & `shows` → `bookings` 1→N `booking_seats` & 1→1 `payments`
+   - `admins` (isolated administrator accounts managed via CLI/admin portal)
+2. **End-to-End Booking Lifecycle:**
+   1. Browse/Filter Movies (`index.php`, `movies.php`) → Pick Theatre & Showtime (`movie-details.php`, `theatres.php`, `booking.php`)
+   2. Choose Seats (`seats.php`) → Server row lock (`FOR UPDATE`) creates `pending` booking with 10-minute `expires_at` (`backend/booking-process.php`)
+   3. Complete Payment via Academic Demo (`backend/payment-process.php`) OR Razorpay Gateway (`backend/razorpay-verify.php`)
+   4. View/Download/Print QR Ticket (`confirmation.php`, `ticket.php`) or manage/cancel bookings & profile (`my-bookings.php`)
+
+---
+
+## 8. ENVIRONMENT VARIABLES (`.env`)
+
+Copy `.env.example` to `.env` for local overrides or configure variables in your hosting dashboard:
+
+| Variable Name | Required | Description |
+|:---|:---|:---|
+| `MYSQLHOST` / `DB_HOST` | Cloud / Optional | MySQL host (defaults to `localhost` in local dev) |
+| `MYSQLPORT` / `DB_PORT` | Cloud / Optional | MySQL port (defaults to `3306`) |
+| `MYSQLDATABASE` / `DB_NAME` | Cloud / Optional | Database name (defaults to `cinema_booking`) |
+| `MYSQLUSER` / `DB_USER` | Cloud / Optional | Database user (defaults to `root` locally) |
+| `MYSQLPASSWORD` / `DB_PASS` | Cloud / Optional | Database password |
+| `PORT` | Railway | Listening port bound dynamically by `docker-entrypoint.sh` |
+| `RAZORPAY_KEY_ID` | Payment SDK | Razorpay API Key ID (`rzp_test_...` / `rzp_live_...`) |
+| `RAZORPAY_KEY_SECRET` | Payment SDK | Razorpay API Secret (server-only, never exposed in JS) |
+| `RAZORPAY_WEBHOOK_SECRET` | Webhooks | Secret configured in Razorpay Dashboard Webhooks |
+| `TMDB_API_KEY` | Optional | TMDB v3 API Key for external movie lookups |
+| `TMDB_READ_TOKEN` | Optional | TMDB v4 Bearer Read Access Token |
+
+---
+
+## 9. RAILWAY.APP & DOCKER DEPLOYMENT
+
+1. **Connect Repository:** Create a new project on [Railway.app](https://railway.com/) from GitHub (`railway.json` triggers the root `Dockerfile`).
+2. **Provision MySQL:** Add a Railway MySQL database service; Railway automatically injects `MYSQLHOST`, `MYSQLPORT`, `MYSQLDATABASE`, `MYSQLUSER`, and `MYSQLPASSWORD`.
+3. **Apache MPM & Port Binding:** `Dockerfile` enforces single-MPM `mpm_prefork` for PHP 8.2, and `docker-entrypoint.sh` binds Apache to `0.0.0.0:${PORT}` at startup.
+4. **Initialize Production Data & Admin:**
+   ```bash
+   php database/migrate.php
+   php bin/admin-cli.php create --username=admin --email=admin@yourdomain.com --name="Super Admin" --password="StrongPassword123!" --role=superadmin
+   ```
+
+---
+
+## 10. DATABASE MIGRATIONS, BACKUPS & SECURITY
+
+- **Migrations:** Check status with `php database/migrate.php status`; apply updates non-destructively with `php database/migrate.php` (`001` tables, `002` catalog seed, `003` Razorpay & seat-hold columns).
+- **Backups:** Export full timestamped SQL dumps via `php database/backup.php` (saved inside `database/backups/` and blocked from HTTP access via `.htaccess`).
+- **Hardening:**
+  - `session_regenerate_id(true)` on login/logout to prevent session fixation.
+  - CSRF token checks across state-changing forms and AJAX payment verification.
+  - `HttpOnly` + `SameSite=Lax` cookies with dynamic HTTPS detection.
+  - `.htaccess` denies direct browser access to `.env`, `.sql`, `.bak`, `.log`, `.git`, `Dockerfile`, and `railway.json`.

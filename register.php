@@ -10,7 +10,6 @@ if (is_logged_in()) {
 }
 
 $pageTitle = 'Create an Account';
-
 $extraJs = '<script src="' . asset_url('js/validation.js') . '"></script>';
 
 include __DIR__ . '/includes/header.php';
@@ -21,11 +20,11 @@ include __DIR__ . '/includes/header.php';
         <div class="col-md-7 col-lg-6 col-xl-5">
             <div class="auth-card">
                 <div class="text-center mb-4">
-                    <span class="brand-icon fs-2 text-danger mb-2 d-inline-block">
-                        <i class="bi bi-film"></i>
-                    </span>
-                    <h2 class="text-white fw-bold mb-1" style="font-size: 1.5rem;">Create Account</h2>
-                    <p class="text-secondary small">Join CINEMA BOOKING to reserve your favorite seats</p>
+                    <div class="mb-3">
+                        <img src="<?= asset_url('images/cinema-logo.png') ?>" alt="CINEMA BOOKING" class="auth-logo-img">
+                    </div>
+                    <h2 class="text-white fw-bold mb-1" style="font-size: 1.45rem;">Create Account</h2>
+                    <p class="text-secondary small">Join CINEMA BOOKING to reserve your preferred seats</p>
                 </div>
 
                 <div id="passMatchError" class="alert alert-danger py-2 small d-none">
@@ -63,15 +62,15 @@ include __DIR__ . '/includes/header.php';
                         </div>
                     </div>
 
-                    <button type="submit" class="btn btn-accent w-100 py-2 fw-semibold mb-3">
+                    <button type="submit" class="btn btn-gold w-100 py-2 fw-bold mb-3">
                         Complete Registration
                     </button>
                 </form>
 
                 <div class="text-center">
                     <p class="text-secondary small mb-0">
-                        Already have an account? 
-                        <a href="<?= base_url('login.php') ?>" class="text-danger fw-semibold ms-1">Sign In</a>
+                        Already have an account?
+                        <a href="<?= base_url('login.php') ?>" class="text-gold-light fw-semibold ms-1">Sign In</a>
                     </p>
                 </div>
             </div>

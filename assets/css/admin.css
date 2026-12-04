@@ -1,24 +1,29 @@
 /**
  * CINEMA BOOKING - Admin Panel Stylesheet
- * Clean, professional, unified design system matching the main site
+ * Unified Luxury Cinematic Gold Theme (#090B10 / #121722 / #171D28 / #C9A45C)
  */
 
 :root {
-    --admin-bg: #090B10;
-    --admin-sidebar: #11141C;
-    --admin-card: #151922;
-    --admin-elevated: #1F2533;
-    --admin-border: #292E39;
-    --admin-border-light: #363C4A;
-    --admin-accent: #E50945;
-    --admin-accent-hover: #CC073D;
-    
-    --text-primary: #F5F5F5;
-    --text-secondary: #9CA3AF;
-    --text-muted: #6B7280;
-    
+    --admin-bg: #080808;
+    --admin-sidebar: #121214;
+    --admin-card: #151518;
+    --admin-elevated: #1E1E24;
+    --admin-border: #2B2B30;
+    --admin-border-light: #3A3A42;
+
+    --admin-accent: #C69B45;
+    --admin-accent-hover: #AE8535;
+    --admin-accent-light: #E5C77E;
+    --admin-accent-subtle: rgba(198, 155, 69, 0.13);
+
+    --text-primary: #FFFFFF;
+    --text-secondary: #B4B4BC;
+    --text-muted: #767680;
+
     --font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    --transition-fast: all 0.2s ease-in-out;
+    --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-mono: 'Space Grotesk', ui-monospace, SFMono-Regular, monospace;
+    --transition-fast: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 body.admin-body {
@@ -30,9 +35,40 @@ body.admin-body {
     -webkit-font-smoothing: antialiased;
 }
 
-/* Sidebar */
+.text-gold { color: var(--admin-accent) !important; }
+.text-gold-light { color: var(--admin-accent-light) !important; }
+
+/* Gold Buttons for Admin */
+.btn-admin-gold,
+.btn-cinematic-gradient {
+    background: linear-gradient(135deg, #D5B36D 0%, #B89146 100%) !important;
+    color: #090B10 !important;
+    border: 1px solid rgba(231, 213, 165, 0.35) !important;
+    font-weight: 700;
+    transition: var(--transition-fast);
+}
+
+.btn-admin-gold:hover,
+.btn-cinematic-gradient:hover {
+    background: linear-gradient(135deg, #E2C587 0%, #C9A45C 100%) !important;
+    color: #090B10 !important;
+}
+
+.cinematic-input {
+    background-color: var(--admin-sidebar) !important;
+    border: 1px solid var(--admin-border) !important;
+    color: var(--text-primary) !important;
+    border-radius: 6px !important;
+}
+
+.cinematic-input:focus {
+    border-color: var(--admin-accent) !important;
+    box-shadow: 0 0 0 2px rgba(201, 164, 92, 0.16) !important;
+}
+
+/* Collapsible Sidebar */
 .admin-sidebar {
-    width: 250px;
+    width: 252px;
     background: var(--admin-sidebar);
     border-right: 1px solid var(--admin-border);
     min-height: 100vh;
@@ -43,18 +79,29 @@ body.admin-body {
     bottom: 0;
     left: 0;
     z-index: 1000;
-    transition: var(--transition-fast);
+    transition: width 0.25s ease, transform 0.25s ease;
 }
 
 .admin-sidebar-header {
-    padding: 20px;
+    padding: 18px 18px;
     border-bottom: 1px solid var(--admin-border);
+    min-height: 64px;
 }
 
 .admin-nav {
     padding: 16px 12px;
     flex: 1;
     overflow-y: auto;
+}
+
+.admin-nav-section-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    font-weight: 700;
+    padding: 0 12px;
+    margin-bottom: 6px;
 }
 
 .admin-nav .nav-link {
@@ -65,34 +112,83 @@ body.admin-body {
     font-size: 0.875rem;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 11px;
     margin-bottom: 4px;
+    white-space: nowrap;
     transition: var(--transition-fast);
 }
 
 .admin-nav .nav-link i {
-    font-size: 1.1rem;
+    font-size: 1.08rem;
+    width: 20px;
+    text-align: center;
+    flex-shrink: 0;
 }
 
 .admin-nav .nav-link:hover {
     background: var(--admin-card);
-    color: var(--text-primary);
+    color: var(--admin-accent-light);
 }
 
 .admin-nav .nav-link.active {
     background: var(--admin-card);
-    color: #FFFFFF;
+    color: var(--admin-accent-light);
     border-left: 3px solid var(--admin-accent);
     font-weight: 600;
 }
 
+.admin-sidebar-logo-full {
+    height: 34px;
+    width: auto;
+    display: block;
+    object-fit: contain;
+}
+
+.admin-sidebar-logo-mini {
+    height: 30px;
+    width: 30px;
+    display: none;
+    object-fit: contain;
+}
+
+/* Desktop Collapsible Sidebar Mode */
+@media (min-width: 992px) {
+    body.sidebar-collapsed .admin-sidebar {
+        width: 74px;
+    }
+
+    body.sidebar-collapsed .admin-sidebar .admin-sidebar-logo-full {
+        display: none;
+    }
+
+    body.sidebar-collapsed .admin-sidebar .admin-sidebar-logo-mini {
+        display: block;
+    }
+
+    body.sidebar-collapsed .admin-sidebar .sidebar-label,
+    body.sidebar-collapsed .admin-sidebar .admin-nav-section-label,
+    body.sidebar-collapsed .admin-sidebar .brand-text-full {
+        display: none;
+    }
+
+    body.sidebar-collapsed .admin-sidebar .nav-link {
+        justify-content: center;
+        padding: 11px 8px;
+    }
+
+    body.sidebar-collapsed .admin-main-wrapper {
+        margin-left: 74px;
+    }
+}
+
 /* Content Area */
 .admin-main-wrapper {
-    margin-left: 250px;
+    margin-left: 252px;
     flex: 1;
     display: flex;
     flex-direction: column;
     min-width: 0;
+    transition: margin-left 0.25s ease;
 }
 
 .admin-topbar {
@@ -117,7 +213,7 @@ body.admin-body {
 .admin-stat-card {
     background: var(--admin-card);
     border: 1px solid var(--admin-border);
-    border-radius: 8px;
+    border-radius: 10px;
     padding: 20px;
     display: flex;
     align-items: center;
@@ -127,21 +223,22 @@ body.admin-body {
 
 .admin-stat-card:hover {
     transform: translateY(-2px);
-    border-color: var(--admin-border-light);
+    border-color: rgba(201, 164, 92, 0.4);
 }
 
 .stat-icon-wrap {
     width: 48px;
     height: 48px;
-    border-radius: 8px;
+    border-radius: 10px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.4rem;
+    font-size: 1.35rem;
 }
 
 .stat-val {
-    font-size: 1.6rem;
+    font-family: var(--font-mono);
+    font-size: 1.55rem;
     font-weight: 700;
     color: var(--text-primary);
     line-height: 1.2;
@@ -149,15 +246,15 @@ body.admin-body {
 
 .stat-label {
     color: var(--text-secondary);
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     font-weight: 500;
 }
 
-/* Admin Tables & Forms */
+/* Admin Cards, Tables & Pagination */
 .admin-card {
     background: var(--admin-card);
     border: 1px solid var(--admin-border);
-    border-radius: 8px;
+    border-radius: 10px;
     overflow: hidden;
 }
 
@@ -165,8 +262,10 @@ body.admin-body {
     padding: 16px 20px;
     border-bottom: 1px solid var(--admin-border);
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+    gap: 10px;
 }
 
 .admin-table {
@@ -177,10 +276,10 @@ body.admin-body {
 
 .admin-table th {
     background: var(--admin-sidebar);
-    color: var(--text-secondary);
-    font-size: 0.75rem;
+    color: var(--accent-light, #E7D5A5);
+    font-size: 0.72rem;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
     border-bottom: 1px solid var(--admin-border);
     padding: 12px 18px;
     font-weight: 600;
@@ -191,10 +290,31 @@ body.admin-body {
     vertical-align: middle;
     border-bottom: 1px solid var(--admin-border);
     color: var(--text-primary);
+    background: transparent !important;
 }
 
 .admin-table tr:hover td {
-    background: rgba(255, 255, 255, 0.02);
+    background: rgba(201, 164, 92, 0.03) !important;
+}
+
+.admin-pagination .page-link {
+    background: var(--admin-sidebar);
+    border-color: var(--admin-border);
+    color: var(--text-secondary);
+    font-size: 0.82rem;
+}
+
+.admin-pagination .page-item.active .page-link {
+    background: var(--admin-accent);
+    border-color: var(--admin-accent);
+    color: #090B10;
+    font-weight: 700;
+}
+
+.badge-gold-pill {
+    background: var(--admin-accent-subtle);
+    border: 1px solid rgba(201, 164, 92, 0.35);
+    color: var(--admin-accent-light);
 }
 
 @media (max-width: 991.98px) {
@@ -206,5 +326,8 @@ body.admin-body {
     }
     .admin-main-wrapper {
         margin-left: 0;
+    }
+    .admin-content {
+        padding: 16px;
     }
 }

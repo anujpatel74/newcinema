@@ -18,7 +18,7 @@ function get_booking_details_by_ref(string $reference): ?array {
                m.id AS movie_id, m.title AS movie_title, m.poster_url, m.certificate, m.duration_mins, m.language,
                t.name AS theatre_name, t.address AS theatre_address,
                sc.screen_name, sc.screen_type,
-               p.transaction_ref, p.payment_method, p.card_network, p.masked_account, p.created_at AS payment_date
+               p.transaction_ref, p.razorpay_payment_id, p.razorpay_order_id, p.payment_method, p.card_network, p.masked_account, p.created_at AS payment_date
         FROM bookings b
         JOIN users u ON b.user_id = u.id
         JOIN shows s ON b.show_id = s.id
@@ -50,7 +50,7 @@ function get_booking_details_by_ref(string $reference): ?array {
 }
 
 // Handle Cancel Booking action if triggered via POST
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cancel_booking') {
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && ($_POST['action'] ?? '') === 'cancel_booking') {
     if (!is_logged_in()) {
         redirect(base_url('login.php'));
     }

@@ -81,19 +81,22 @@ $theatres = $pdo->query("SELECT id, name FROM theatres ORDER BY name ASC")->fetc
 include __DIR__ . '/includes/header.php';
 ?>
 
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
-        <h2 class="text-white fw-bold mb-1">Screens & Seat Layouts</h2>
+        <h2 class="text-white fw-bold mb-1">Screens &amp; Seat Layouts</h2>
         <p class="text-secondary small mb-0">Manage cinema auditoriums and tier-based seating configurations</p>
     </div>
-    <button class="btn btn-danger rounded-pill px-4" style="background: linear-gradient(135deg, #ff0055 0%, #7928ca 100%); border: none;" data-bs-toggle="modal" data-bs-target="#screenModal">
-        <i class="bi bi-plus-circle me-1"></i>Add New Screen
-    </button>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <input type="text" class="form-control form-control-sm cinematic-input" style="width: 210px;" placeholder="Filter screens..." data-table-search="#adminScreensTable">
+        <button class="btn btn-admin-gold btn-sm px-3" data-bs-toggle="modal" data-bs-target="#screenModal">
+            <i class="bi bi-plus-circle me-1"></i>Add New Screen
+        </button>
+    </div>
 </div>
 
 <div class="admin-card">
     <div class="table-responsive">
-        <table class="table admin-table">
+        <table class="table admin-table admin-data-table" id="adminScreensTable" data-page-size="10">
             <thead>
                 <tr>
                     <th>Theatre</th>
@@ -111,7 +114,7 @@ include __DIR__ . '/includes/header.php';
                             <small class="text-secondary d-block"><?= htmlspecialchars($sc['city_name']) ?></small>
                         </td>
                         <td>
-                            <span class="badge bg-purple bg-opacity-25 text-purple-light fs-6">
+                            <span class="badge badge-gold-pill fs-6">
                                 <?= htmlspecialchars($sc['screen_name']) ?>
                             </span>
                         </td>

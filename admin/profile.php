@@ -105,9 +105,9 @@ include __DIR__ . '/includes/header.php';
 <div class="row g-4">
     <!-- Profile Info Card -->
     <div class="col-lg-6">
-        <div class="admin-card h-100">
+        <div class="admin-card p-4 h-100">
             <h5 class="text-white fw-bold mb-3 d-flex align-items-center gap-2">
-                <i class="bi bi-person-badge text-danger"></i>Account Information
+                <i class="bi bi-person-badge text-gold"></i>Account Information
             </h5>
 
             <form method="POST" action="">
@@ -149,9 +149,9 @@ include __DIR__ . '/includes/header.php';
 
     <!-- Password Change Card -->
     <div class="col-lg-6">
-        <div class="admin-card h-100">
+        <div class="admin-card p-4 h-100">
             <h5 class="text-white fw-bold mb-3 d-flex align-items-center gap-2">
-                <i class="bi bi-shield-lock text-warning"></i>Change Password
+                <i class="bi bi-shield-lock text-gold"></i>Change Password
             </h5>
 
             <form method="POST" action="" autocomplete="off">
@@ -174,7 +174,7 @@ include __DIR__ . '/includes/header.php';
                     <input type="password" name="confirm_password" class="form-control bg-dark border-secondary text-white" placeholder="Re-type new password" minlength="8" required autocomplete="new-password">
                 </div>
 
-                <button type="submit" class="btn btn-sm btn-danger rounded-pill px-4" style="background: linear-gradient(135deg, #ff0055 0%, #7928ca 100%); border: none;">
+                <button type="submit" class="btn btn-sm btn-admin-gold rounded-pill px-4">
                     <i class="bi bi-key-fill me-1"></i>Update Password
                 </button>
             </form>

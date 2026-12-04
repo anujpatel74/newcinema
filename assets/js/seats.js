@@ -1,5 +1,5 @@
 /**
- * CINEMA BOOKING - Interactive Seat Layout & Real-time Calculation
+ * CINEMA BOOKING - Interactive Seat Layout & Real-Time Price Calculation
  */
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -13,9 +13,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const convenienceFee = parseFloat(seatGrid.getAttribute('data-fee') || 35.00);
 
     const maxSeats = 8;
-    let selectedSeats = new Map(); // seatId -> { code, type, price }
+    let selectedSeats = new Map();
 
-    // Summary UI Elements
     const selectedCountEl = document.getElementById('selectedSeatCount');
     const selectedListEl = document.getElementById('selectedSeatList');
     const subtotalEl = document.getElementById('summarySubtotal');
@@ -24,8 +23,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const grandTotalEl = document.getElementById('summaryGrandTotal');
     const checkoutBtn = document.getElementById('btnProceedToPayment');
     const hiddenSeatsInput = document.getElementById('hiddenSelectedSeats');
+    const windowPreviewEl = document.getElementById('seatWindowPreview');
 
-    // 1. Fetch live booked seats from server to ensure database sync
+    // Sync live booked/held seats from server
     async function syncBookedSeats() {
         try {
             const resp = await fetch(`backend/seat-process.php?action=get_booked_seats&show_id=${encodeURIComponent(showId)}`);
@@ -37,8 +37,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         if (seatElem) {
                             seatElem.classList.add('booked');
                             seatElem.classList.remove('selected');
-                            seatElem.setAttribute('title', 'Already Booked');
-                            // If it was selected locally, remove it
+                            seatElem.setAttribute('title', 'Reserved / Booked');
                             selectedSeats.delete(seatId.toString());
                         }
                     });
@@ -50,10 +49,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // Initial sync
     syncBookedSeats();
 
-    // 2. Handle Seat Click
+    // Seat selection click handler
     seatGrid.addEventListener('click', (e) => {
         const seat = e.target.closest('.seat');
         if (!seat || seat.classList.contains('booked')) return;
@@ -63,17 +61,18 @@ document.addEventListener('DOMContentLoaded', () => {
         const seatType = seat.getAttribute('data-seat-type');
 
         if (seat.classList.contains('selected')) {
-            // Deselect
             seat.classList.remove('selected');
             selectedSeats.delete(seatId);
         } else {
-            // Check seat limit
             if (selectedSeats.size >= maxSeats) {
-                alert(`You can select a maximum of ${maxSeats} seats per booking.`);
+                if (typeof window.showCinemaToast === 'function') {
+                    window.showCinemaToast(`Maximum ${maxSeats} seats allowed per booking.`, 'warning');
+                } else {
+                    alert(`You can select a maximum of ${maxSeats} seats per booking.`);
+                }
                 return;
             }
 
-            // Determine price
             let price = regularPrice;
             if (seatType === 'premium') price = premiumPrice;
             if (seatType === 'recliner') price = reclinerPrice;
@@ -90,7 +89,7 @@ document.addEventListener('DOMContentLoaded', () => {
         updateSummary();
     });
 
-    // 3. Update Summary and Calculations
+    // Live calculation matching backend rules
     function updateSummary() {
         const count = selectedSeats.size;
         if (selectedCountEl) selectedCountEl.textContent = count;
@@ -110,43 +109,49 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
-        // Calculate tax (18% GST standard on cinema tickets)
         const tax = subtotal > 0 ? (subtotal * 0.18) : 0;
         const currentFee = count > 0 ? convenienceFee : 0;
         const grandTotal = subtotal > 0 ? (subtotal + currentFee + tax) : 0;
 
-        // Render seat list badges
         if (selectedListEl) {
             if (codes.length === 0) {
                 selectedListEl.innerHTML = '<span class="text-secondary small fst-italic">No seats selected yet</span>';
             } else {
-                selectedListEl.innerHTML = codes.map(code => 
-                    `<span class="badge bg-danger bg-opacity-25 text-danger border border-danger border-opacity-50 px-2 py-1">${code}</span>`
-                ).join(' ');
+                selectedListEl.innerHTML = codes.map(code =>
+                    `<span class="badge-gold-soft px-2 py-1 me-1 mb-1">${code}</span>`
+                ).join('');
             }
         }
 
-        // Render financial summary
         if (subtotalEl) subtotalEl.textContent = '₹' + subtotal.toFixed(2);
         if (feeEl) feeEl.textContent = '₹' + currentFee.toFixed(2);
         if (taxEl) taxEl.textContent = '₹' + tax.toFixed(2);
         if (grandTotalEl) grandTotalEl.textContent = '₹' + grandTotal.toFixed(2);
 
-        // Update hidden form inputs
         if (hiddenSeatsInput) {
             hiddenSeatsInput.value = JSON.stringify(seatDataToSubmit);
         }
 
-        // Enable / Disable Checkout
         if (checkoutBtn) {
             if (count > 0) {
                 checkoutBtn.removeAttribute('disabled');
-                checkoutBtn.innerHTML = `Book ${count} Seat(s) &bull; ₹${grandTotal.toFixed(2)}`;
+                checkoutBtn.innerHTML = `<i class="bi bi-lock-fill"></i> Lock ${count} Seat(s) &bull; ₹${grandTotal.toFixed(2)}`;
             } else {
                 checkoutBtn.setAttribute('disabled', 'disabled');
                 checkoutBtn.innerHTML = 'Select Seats to Proceed';
             }
         }
     }
-});
 
+    // Subtle visual session timer countdown while picking seats (10:00 window reminder)
+    let sessionSeconds = 600;
+    if (windowPreviewEl) {
+        setInterval(() => {
+            if (selectedSeats.size === 0) return;
+            sessionSeconds = Math.max(0, sessionSeconds - 1);
+            const m = Math.floor(sessionSeconds / 60);
+            const s = sessionSeconds % 60;
+            windowPreviewEl.textContent = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+        }, 1000);
+    }
+});

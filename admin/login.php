@@ -11,7 +11,7 @@ if (is_admin_logged_in()) {
 
 $error = '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $token = $_POST['csrf_token'] ?? '';
     if (!verify_csrf($token)) {
         $error = 'Security session expired. Please retry.';
@@ -32,7 +32,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $admin = $stmt->fetch();
 
             if ($admin && password_verify($password, $admin['password'])) {
-                // Regenerate session ID to prevent session fixation attacks
                 session_regenerate_id(true);
 
                 $_SESSION['admin_id'] = $admin['id'];
@@ -56,34 +55,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Sign In - CINEMA BOOKING</title>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/png" href="<?= asset_url('images/cinema-favicon.png') ?>">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link rel="stylesheet" href="<?= asset_url('css/admin.css') ?>">
     <style>
         body {
-            background: #06070a;
+            background: #080808;
             display: flex;
             align-items: center;
             justify-content: center;
             min-height: 100vh;
+            padding: 20px;
         }
         .admin-login-box {
-            background: #0f121c;
-            border: 1px solid rgba(255, 0, 85, 0.3);
-            border-radius: 20px;
-            padding: 40px;
+            background: #151518;
+            border: 1px solid rgba(198, 155, 69, 0.36);
+            border-radius: 14px;
+            padding: 38px;
             width: 100%;
             max-width: 440px;
-            box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
         }
     </style>
 </head>
 <body>
     <div class="admin-login-box">
         <div class="text-center mb-4">
-            <span class="fs-1 text-danger d-inline-block mb-2"><i class="bi bi-shield-lock-fill"></i></span>
-            <h3 class="text-white fw-bold mb-1">Admin Portal</h3>
+            <div class="mb-3">
+                <img src="<?= asset_url('images/cinema-logo.png') ?>" alt="CINEMA BOOKING" style="height: 50px; width: auto; max-width: 100%; object-fit: contain;">
+            </div>
+            <h3 class="text-white fw-bold mb-1" style="font-family: var(--font-display);">Admin Portal</h3>
             <p class="text-secondary small">Sign in with authorized administrator credentials</p>
         </div>
 
@@ -98,25 +101,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             <div class="mb-3">
                 <label class="form-label text-white small fw-bold">Admin ID / Username</label>
-                <input type="text" name="username" id="adminUser" class="form-control bg-dark border-secondary text-white" placeholder="Enter username or email" autocomplete="off" required>
+                <input type="text" name="username" id="adminUser" class="form-control cinematic-input" placeholder="Enter username or email" autocomplete="off" required>
             </div>
 
             <div class="mb-4">
                 <label class="form-label text-white small fw-bold">Password</label>
-                <input type="password" name="password" id="adminPass" class="form-control bg-dark border-secondary text-white" placeholder="••••••••" autocomplete="new-password" required>
+                <input type="password" name="password" id="adminPass" class="form-control cinematic-input" placeholder="••••••••" autocomplete="new-password" required>
             </div>
 
-            <button type="submit" class="btn btn-danger w-100 py-3 rounded-pill fw-bold mb-3" style="background: linear-gradient(135deg, #ff0055 0%, #7928ca 100%); border: none;">
+            <button type="submit" class="btn btn-admin-gold w-100 py-2 rounded-2 fw-bold mb-3">
                 <i class="bi bi-box-arrow-in-right me-2"></i>Authenticate Admin
             </button>
         </form>
 
         <div class="text-center mt-4">
             <a href="<?= base_url('index.php') ?>" class="text-secondary small text-decoration-none">
-                <i class="bi bi-arrow-left me-1"></i>Return to Customer Website
+                <i class="bi bi-arrow-left text-gold me-1"></i>Return to Customer Website
             </a>
         </div>
     </div>
 </body>
 </html>
-

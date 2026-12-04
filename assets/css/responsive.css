@@ -1,12 +1,124 @@
 /**
  * CINEMA BOOKING - Responsive Breakpoints & Print Engine
- * Clean grid scaling: Desktop (4-5), Tablet (3), Mobile (2 per row)
+ * Clean scaling across Desktop (1440px), Laptop (1366px), Tablet (768px) & Mobile (360px-390px)
  */
 
-/* Extra small devices / Phones (< 576px) */
+/* Medium devices / Tablets (< 992px) */
+@media (max-width: 991.98px) {
+    .cinematic-navbar .navbar-collapse {
+        background-color: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 16px;
+        margin-top: 10px;
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.78);
+    }
+
+    .nav-search-wrapper {
+        min-width: 100%;
+        max-width: 100%;
+        margin: 12px 0;
+    }
+
+    .search-suggestions-dropdown {
+        min-width: 100%;
+    }
+
+    .cinema-tech-strip {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        padding: 10px;
+        gap: 8px;
+    }
+
+    .cinema-tech-divider {
+        display: none;
+    }
+
+    .cinema-tech-item {
+        padding: 10px 12px;
+        background: rgba(23, 29, 40, 0.65);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+    }
+
+    .hero-showcase {
+        height: 540px;
+        min-height: 520px;
+    }
+
+    .hero-poster-3d {
+        width: 195px;
+    }
+}
+
+/* Tablet portrait & small (< 768px) */
+@media (max-width: 767.98px) {
+    .hero-showcase {
+        height: 520px;
+        min-height: 500px;
+    }
+
+    .hero-inner-container {
+        padding-top: 84px;
+        padding-bottom: 58px;
+    }
+
+    .hero-title {
+        font-size: 1.85rem;
+    }
+
+    .hero-synopsis {
+        font-size: 0.88rem;
+        margin-bottom: 18px;
+    }
+
+    .hero-nav-arrow {
+        width: 34px;
+        height: 34px;
+        font-size: 0.95rem;
+    }
+
+    .hero-nav-prev { left: 10px; }
+    .hero-nav-next { right: 10px; }
+
+    .movie-details-content {
+        padding: 24px 18px;
+    }
+
+    .movie-details-poster {
+        max-width: 170px;
+    }
+
+    .trending-slide-item {
+        flex: 0 0 176px;
+    }
+
+    .assurance-banner {
+        padding: 20px 18px;
+    }
+}
+
+/* Extra small devices / Phones (< 576px, 390px, 360px) */
 @media (max-width: 575.98px) {
+    .brand-logo-img {
+        height: 32px;
+    }
+
+    .footer-logo-img {
+        height: 38px;
+    }
+
+    .auth-logo-img {
+        height: 44px;
+    }
+
     .cinematic-main {
-        padding-top: 68px;
+        padding-top: 72px;
+    }
+
+    .cinema-tech-strip {
+        grid-template-columns: 1fr;
     }
 
     .page-title {
@@ -24,75 +136,86 @@
 
     .movie-title {
         font-size: 0.875rem;
-        margin-bottom: 2px;
     }
 
     .movie-genre {
         font-size: 0.725rem;
-        margin-bottom: 8px;
+        margin-bottom: 6px;
+    }
+
+    .movie-card-action {
+        flex-wrap: wrap;
+        gap: 4px;
     }
 
     .btn-book-card,
     .btn-details-card {
-        font-size: 0.75rem;
-        padding: 6px 8px;
+        font-size: 0.72rem;
+        padding: 7px 8px;
     }
 
-    .poster-meta-strip {
-        padding: 16px 6px 6px 6px;
+    /* Seat adjustments for 360px-390px viewports */
+    .seat-booking-container {
+        padding: 14px 8px;
     }
 
-    .poster-rating {
-        font-size: 0.725rem;
+    .seat-layout-matrix {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding-bottom: 4px;
     }
 
-    .poster-cert {
-        font-size: 0.6rem;
-    }
-
-    /* Seat adjustments */
     .seat {
-        width: 26px;
-        height: 25px;
-        font-size: 0.6rem;
+        width: 23px;
+        height: 23px;
+        font-size: 0.58rem;
     }
 
     .seat.recliner {
-        width: 29px;
+        width: 24px;
     }
 
     .seat-row {
-        gap: 4px;
-        margin-bottom: 6px;
+        gap: 2px;
+        margin-bottom: 5px;
     }
 
     .row-label {
-        width: 16px;
-        font-size: 0.7rem;
+        width: 13px;
+        font-size: 0.62rem;
     }
 
-    .auth-card {
-        padding: 20px 16px;
+    .auth-card,
+    .checkout-box,
+    .booking-summary-card {
+        padding: 18px 14px;
+    }
+
+    .seat-timer-box {
+        padding: 10px 12px;
+    }
+
+    .seat-timer-digits {
+        font-size: 1rem;
+    }
+
+    .indian-pay-tab {
+        font-size: 0.76rem;
+        padding: 8px 8px;
+    }
+
+    .filter-segmented-rail {
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .trending-slide-item {
+        flex: 0 0 162px;
     }
 }
 
-/* Medium devices / Tablets (< 992px) */
-@media (max-width: 991.98px) {
-    .cinematic-navbar .navbar-collapse {
-        background-color: var(--bg-card);
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        padding: 16px;
-        margin-top: 10px;
-        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
-    }
-
-    .nav-search-form {
-        margin: 12px 0;
-    }
-}
-
-/* Print Styles */
+/* Print Styles for Digital Ticket Boarding Pass */
 @media print {
     body.cinematic-body {
         background: #FFFFFF !important;
@@ -111,19 +234,27 @@
     }
 
     .cinema-ticket {
-        border: 1px solid #000000 !important;
+        border: 2px solid #000000 !important;
         background: #FFFFFF !important;
         color: #000000 !important;
+        box-shadow: none !important;
     }
 
     .ticket-header {
-        background: #000000 !important;
+        background: #090B10 !important;
         color: #FFFFFF !important;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
     }
 
-    .ticket-body {
+    .ticket-body,
+    .ticket-body .text-white,
+    .ticket-body .text-light {
         color: #000000 !important;
+    }
+
+    .ticket-body .text-secondary,
+    .ticket-body .text-muted {
+        color: #444444 !important;
     }
 }

@@ -99,19 +99,27 @@ $movies = $pdo->query("SELECT * FROM movies ORDER BY release_date DESC")->fetchA
 include __DIR__ . '/includes/header.php';
 ?>
 
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
         <h2 class="text-white fw-bold mb-1">Movie Catalogue</h2>
         <p class="text-secondary small mb-0">Manage now showing titles, coming soon releases, posters, and trailers</p>
     </div>
-    <button class="btn btn-danger rounded-pill px-4" style="background: linear-gradient(135deg, #ff0055 0%, #7928ca 100%); border: none;" data-bs-toggle="modal" data-bs-target="#movieModal" onclick="openCreateModal()">
-        <i class="bi bi-plus-circle me-1"></i>Add New Movie
-    </button>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <input type="text" class="form-control form-control-sm cinematic-input" style="width: 210px;" placeholder="Filter movies..." data-table-search="#adminMoviesTable">
+        <select class="form-select form-select-sm cinematic-input" style="width: 150px;" data-table-filter="#adminMoviesTable">
+            <option value="">All Status</option>
+            <option value="now_showing">Now Showing</option>
+            <option value="coming_soon">Coming Soon</option>
+        </select>
+        <button class="btn btn-admin-gold btn-sm px-3" data-bs-toggle="modal" data-bs-target="#movieModal" onclick="openCreateModal()">
+            <i class="bi bi-plus-circle me-1"></i>Add Movie
+        </button>
+    </div>
 </div>
 
 <div class="admin-card">
     <div class="table-responsive">
-        <table class="table admin-table">
+        <table class="table admin-table admin-data-table" id="adminMoviesTable" data-page-size="8">
             <thead>
                 <tr>
                     <th>Poster</th>
@@ -125,7 +133,7 @@ include __DIR__ . '/includes/header.php';
             </thead>
             <tbody>
                 <?php foreach ($movies as $m): ?>
-                    <tr>
+                    <tr data-filter-val="<?= htmlspecialchars($m['status']) ?>">
                         <td style="width: 70px;">
                             <img src="<?= movie_poster_url($m['poster_url']) ?>" alt="<?= htmlspecialchars($m['title']) ?>" style="width: 48px; height: 72px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px;" onerror="this.onerror=null; this.src='<?= asset_url('images/poster-placeholder.svg') ?>';">
                         </td>
