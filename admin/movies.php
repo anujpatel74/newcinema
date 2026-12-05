@@ -10,20 +10,41 @@ $pdo = getDBConnection();
 
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
 
-// Handle Delete Movie
+// Handle Delete / Safe Archive Movie (preserves historical bookings & payments)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'delete') {
+    require_admin_role(['superadmin', 'admin']);
     $token = $_POST['csrf_token'] ?? '';
     if (verify_csrf($token)) {
         $movieId = (int)($_POST['id'] ?? 0);
-        $stmt = $pdo->prepare("DELETE FROM movies WHERE id = ?");
-        $stmt->execute([$movieId]);
-        set_flash('success', 'Movie removed from catalogue.');
+        if ($movieId > 0) {
+            $bkCntStmt = $pdo->prepare("
+                SELECT COUNT(*)
+                FROM bookings b
+                JOIN shows s ON b.show_id = s.id
+                WHERE s.movie_id = ?
+            ");
+            $bkCntStmt->execute([$movieId]);
+            if ((int)$bkCntStmt->fetchColumn() > 0) {
+                $pdo->beginTransaction();
+                $pdo->prepare("UPDATE movies SET status = 'archived', is_featured = 0 WHERE id = ?")->execute([$movieId]);
+                $pdo->prepare("UPDATE shows SET status = 'cancelled' WHERE movie_id = ? AND status = 'active'")->execute([$movieId]);
+                $pdo->commit();
+                set_flash('warning', 'Movie archived and future shows cancelled to preserve historical booking & payment records.');
+            } else {
+                $pdo->beginTransaction();
+                $pdo->prepare("DELETE FROM shows WHERE movie_id = ?")->execute([$movieId]);
+                $pdo->prepare("DELETE FROM movies WHERE id = ?")->execute([$movieId]);
+                $pdo->commit();
+                set_flash('success', 'Movie removed from catalogue.');
+            }
+        }
     }
     redirect(base_url('admin/movies.php'));
 }
 
-// Handle Add / Edit Movie
+// Handle Add / Edit Movie (allowed for superadmin, admin, manager)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($action, ['create', 'update'])) {
+    require_admin_role(['superadmin', 'admin', 'manager']);
     $token = $_POST['csrf_token'] ?? '';
     if (!verify_csrf($token)) {
         set_flash('danger', 'Security token invalid.');
@@ -33,23 +54,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($action, ['create', 'updat
     $id = (int)($_POST['id'] ?? 0);
     $title = trim($_POST['title'] ?? '');
     $description = trim($_POST['description'] ?? '');
-    $duration = (int)($_POST['duration_mins'] ?? 120);
+    $duration = max(30, min(400, (int)($_POST['duration_mins'] ?? 120)));
     $releaseDate = $_POST['release_date'] ?? date('Y-m-d');
     $genre = trim($_POST['genre'] ?? '');
     $language = trim($_POST['language'] ?? 'English');
-    $rating = (float)($_POST['rating'] ?? 8.0);
+    $rating = max(0.0, min(10.0, (float)($_POST['rating'] ?? 8.0)));
     $certificate = trim($_POST['certificate'] ?? 'UA');
     $posterUrl = trim($_POST['poster_url'] ?? '');
     $backdropUrl = trim($_POST['backdrop_url'] ?? '');
     $trailerUrl = trim($_POST['trailer_url'] ?? '');
-    $status = $_POST['status'] ?? 'now_showing';
-    $isFeatured = isset($_POST['is_featured']) ? 1 : 0;
+    $status = in_array($_POST['status'] ?? '', ['now_showing', 'coming_soon', 'archived'], true) ? $_POST['status'] : 'now_showing';
+    $isFeatured = ($status === 'archived') ? 0 : (isset($_POST['is_featured']) ? 1 : 0);
 
     // Generate slug
     $slug = strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $title), '-'));
 
     if (empty($title) || empty($description)) {
         set_flash('danger', 'Title and Description are required.');
+        redirect(base_url('admin/movies.php'));
+    }
+
+    if (!is_valid_media_url($posterUrl, false)) {
+        set_flash('danger', 'Invalid poster path or URL. Use a valid assets/ image path or http(s):// image URL.');
+        redirect(base_url('admin/movies.php'));
+    }
+
+    if (!is_valid_media_url($backdropUrl, false)) {
+        set_flash('danger', 'Invalid backdrop path or URL. Use a valid assets/ image path or http(s):// image URL.');
+        redirect(base_url('admin/movies.php'));
+    }
+
+    if (!is_valid_trailer_url($trailerUrl)) {
+        set_flash('danger', 'Invalid trailer URL. Only valid YouTube URLs (youtube.com / youtu.be) are permitted.');
         redirect(base_url('admin/movies.php'));
     }
 
@@ -110,6 +146,7 @@ include __DIR__ . '/includes/header.php';
             <option value="">All Status</option>
             <option value="now_showing">Now Showing</option>
             <option value="coming_soon">Coming Soon</option>
+            <option value="archived">Archived</option>
         </select>
         <button class="btn btn-admin-gold btn-sm px-3" data-bs-toggle="modal" data-bs-target="#movieModal" onclick="openCreateModal()">
             <i class="bi bi-plus-circle me-1"></i>Add Movie
@@ -151,6 +188,8 @@ include __DIR__ . '/includes/header.php';
                         <td>
                             <?php if ($m['status'] === 'now_showing'): ?>
                                 <span class="badge bg-success bg-opacity-25 text-success">Now Showing</span>
+                            <?php elseif ($m['status'] === 'archived'): ?>
+                                <span class="badge bg-secondary bg-opacity-25 text-secondary">Archived</span>
                             <?php else: ?>
                                 <span class="badge bg-warning bg-opacity-25 text-warning">Coming Soon</span>
                             <?php endif; ?>
@@ -159,18 +198,20 @@ include __DIR__ . '/includes/header.php';
                             <?= $m['is_featured'] ? '<i class="bi bi-check-circle-fill text-success fs-5"></i>' : '<span class="text-muted">-</span>' ?>
                         </td>
                         <td class="text-end">
-                            <button type="button" class="btn btn-sm btn-outline-info rounded-circle me-1" onclick='openEditModal(<?= json_encode($m) ?>)' title="Edit">
+                            <button type="button" class="btn btn-sm btn-outline-info rounded-circle me-1" data-movie="<?= htmlspecialchars(json_encode($m, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>" onclick="openEditModalFromBtn(this)" title="Edit">
                                 <i class="bi bi-pencil"></i>
                             </button>
 
-                            <form action="" method="POST" class="d-inline" onsubmit="return confirm('Are you sure you want to delete this movie?');">
+                            <?php if (has_admin_role(['superadmin', 'admin']) && $m['status'] !== 'archived'): ?>
+                            <form action="" method="POST" class="d-inline" onsubmit="return confirm('Delete or archive this movie? Historical bookings and payments are preserved.');">
                                 <?= csrf_input() ?>
                                 <input type="hidden" name="action" value="delete">
                                 <input type="hidden" name="id" value="<?= $m['id'] ?>">
-                                <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle" title="Delete">
+                                <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle" title="Delete / Archive">
                                     <i class="bi bi-trash"></i>
                                 </button>
                             </form>
+                            <?php endif; ?>
                         </td>
                     </tr>
                 <?php endforeach; ?>
@@ -252,6 +293,7 @@ include __DIR__ . '/includes/header.php';
                             <select name="status" id="mStatus" class="form-select cinematic-input">
                                 <option value="now_showing">Now Showing</option>
                                 <option value="coming_soon">Coming Soon</option>
+                                <option value="archived">Archived (Hidden)</option>
                             </select>
                         </div>
                         <div class="col-md-3 d-flex align-items-center pt-4">
@@ -266,48 +308,12 @@ include __DIR__ . '/includes/header.php';
                 </div>
                 <div class="modal-footer border-secondary border-opacity-25">
                     <button type="button" class="btn btn-outline-light rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-cinematic-gradient rounded-pill px-4" id="submitBtn">Save Movie</button>
+                    <button type="submit" class="btn btn-admin-gold rounded-pill px-4" id="submitBtn">Save Movie</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
-
-<script>
-function openCreateModal() {
-    document.getElementById('modalTitle').textContent = 'Add New Movie';
-    document.getElementById('formAction').value = 'create';
-    document.getElementById('movieId').value = '';
-    document.getElementById('mTitle').value = '';
-    document.getElementById('mDesc').value = '';
-    document.getElementById('mGenre').value = '';
-    document.getElementById('mPoster').value = 'assets/images/poster-placeholder.svg';
-    document.getElementById('mBackdrop').value = 'assets/images/oppenheimer_bg.jpg';
-    document.getElementById('mTrailer').value = '';
-    document.getElementById('mFeatured').checked = false;
-}
-
-function openEditModal(movie) {
-    const modal = new bootstrap.Modal(document.getElementById('movieModal'));
-    document.getElementById('modalTitle').textContent = 'Edit Movie: ' + movie.title;
-    document.getElementById('formAction').value = 'update';
-    document.getElementById('movieId').value = movie.id;
-    document.getElementById('mTitle').value = movie.title;
-    document.getElementById('mDesc').value = movie.description;
-    document.getElementById('mDuration').value = movie.duration_mins;
-    document.getElementById('mRelease').value = movie.release_date;
-    document.getElementById('mCert').value = movie.certificate;
-    document.getElementById('mRating').value = movie.rating;
-    document.getElementById('mGenre').value = movie.genre;
-    document.getElementById('mLang').value = movie.language;
-    document.getElementById('mPoster').value = movie.poster_url;
-    document.getElementById('mBackdrop').value = movie.backdrop_url;
-    document.getElementById('mTrailer').value = movie.trailer_url || '';
-    document.getElementById('mStatus').value = movie.status;
-    document.getElementById('mFeatured').checked = (parseInt(movie.is_featured) === 1);
-    modal.show();
-}
-</script>
 
 <?php include __DIR__ . '/includes/footer.php'; ?>
 

@@ -5,84 +5,236 @@
  */
 
 // --------------------------------------------------------
+// 0. Optional Local .env Loader (Railway/OS env vars always win)
+// --------------------------------------------------------
+if (!function_exists('load_local_env_file')) {
+    function load_local_env_file(): void {
+        static $loaded = false;
+        if ($loaded) {
+            return;
+        }
+        $loaded = true;
+        $envPath = __DIR__ . '/../.env';
+        if (!is_file($envPath) || !is_readable($envPath)) {
+            return;
+        }
+        $lines = @file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        if (!is_array($lines)) {
+            return;
+        }
+        foreach ($lines as $line) {
+            $trimmed = trim($line);
+            if ($trimmed === '' || str_starts_with($trimmed, '#') || strpos($trimmed, '=') === false) {
+                continue;
+            }
+            [$key, $val] = explode('=', $trimmed, 2);
+            $key = trim($key);
+            $val = trim($val);
+            if ($key === '' || !preg_match('/^[A-Z0-9_]+$/i', $key)) {
+                continue;
+            }
+            if ((str_starts_with($val, '"') && str_ends_with($val, '"')) || (str_starts_with($val, "'") && str_ends_with($val, "'"))) {
+                $val = substr($val, 1, -1);
+            }
+            if (getenv($key) === false && !isset($_ENV[$key]) && !isset($_SERVER[$key])) {
+                @putenv("{$key}={$val}");
+                $_ENV[$key] = $val;
+                $_SERVER[$key] = $val;
+            }
+        }
+    }
+}
+load_local_env_file();
+
+if (!defined('APP_TIMEZONE')) {
+    define('APP_TIMEZONE', getenv('APP_TIMEZONE') ?: 'Asia/Kolkata');
+}
+date_default_timezone_set(APP_TIMEZONE);
+
+if (!function_exists('env_setting')) {
+    function env_setting(string $key, string $default = ''): string {
+        $v = getenv($key);
+        if ($v !== false && $v !== '') return (string)$v;
+        if (isset($_ENV[$key]) && $_ENV[$key] !== '') return (string)$_ENV[$key];
+        if (isset($_SERVER[$key]) && $_SERVER[$key] !== '') return (string)$_SERVER[$key];
+        return $default;
+    }
+}
+
+$rawAppEnv = strtolower(trim(env_setting('APP_ENV', '')));
+$rawAppDebug = strtolower(trim(env_setting('APP_DEBUG', 'false')));
+$rawAppUrl = trim(env_setting('APP_URL', ''));
+
+if (!function_exists('parse_mysql_connection_url')) {
+    /**
+     * Parse mysql:// / mysql2:// URL safely with rawurldecode() support for credentials
+     * containing special characters (@, %, :, #, /).
+     * Never exposes raw passwords or unredacted URLs in error messages.
+     *
+     * @return array{ok: bool, host: string, port: string, database: string, user: string, pass: string, error: string}
+     */
+    function parse_mysql_connection_url(string $url): array {
+        $url = trim($url);
+        if ($url === '') {
+            return ['ok' => false, 'host' => '', 'port' => '', 'database' => '', 'user' => '', 'pass' => '', 'error' => 'Empty connection URL'];
+        }
+        if (str_contains($url, "\r") || str_contains($url, "\n") || str_contains($url, "\0")) {
+            return ['ok' => false, 'host' => '', 'port' => '', 'database' => '', 'user' => '', 'pass' => '', 'error' => 'Malformed characters in database URL'];
+        }
+
+        // Match scheme://userinfo@host[:port]/database[?query] anchoring at rightmost '@' before host/database
+        if (!preg_match('~^(mysql2?)://(.+)@(\[[0-9a-fA-F:]+\](?::(\d+))?|([^/@?#:\s]+)(?::(\d+))?)/([^/?#\s]+)(?:\?([^#\s]*))?$~i', $url, $m)) {
+            return ['ok' => false, 'host' => '', 'port' => '', 'database' => '', 'user' => '', 'pass' => '', 'error' => 'Invalid MySQL connection URL format'];
+        }
+
+        $userinfo = $m[2];
+        if (!str_contains($userinfo, ':')) {
+            $rawUser = $userinfo;
+            $rawPass = '';
+        } else {
+            [$rawUser, $rawPass] = explode(':', $userinfo, 2);
+        }
+
+        $user = rawurldecode($rawUser);
+        $pass = rawurldecode($rawPass);
+
+        $rawHostPort = $m[3];
+        if (str_starts_with($rawHostPort, '[')) {
+            $host = trim(preg_replace('/:\d+$/', '', $rawHostPort), '[]');
+            $port = $m[4] !== '' ? $m[4] : '3306';
+        } else {
+            $host = $m[5];
+            $port = ($m[6] ?? '') !== '' ? $m[6] : '3306';
+        }
+
+        $database = rawurldecode($m[7]);
+
+        if ($host === '' || $database === '' || $user === '') {
+            return ['ok' => false, 'host' => '', 'port' => '', 'database' => '', 'user' => '', 'pass' => '', 'error' => 'Missing required host, user, or database segment in connection URL'];
+        }
+        if (!ctype_digit((string)$port) || (int)$port < 1 || (int)$port > 65535) {
+            return ['ok' => false, 'host' => '', 'port' => '', 'database' => '', 'user' => '', 'pass' => '', 'error' => 'Database port out of range (1-65535)'];
+        }
+
+        return ['ok' => true, 'host' => $host, 'port' => (string)(int)$port, 'database' => $database, 'user' => $user, 'pass' => $pass, 'error' => ''];
+    }
+}
+
+// --------------------------------------------------------
 // 1. Resolve Credentials from Environment Variables
 // --------------------------------------------------------
+$dbConfigError = '';
 
-// Priority 1: Full URL connection string (DATABASE_URL or MYSQL_URL)
-$databaseUrl = getenv('DATABASE_URL') ?: (getenv('MYSQL_URL') ?: ($_ENV['DATABASE_URL'] ?? ($_ENV['MYSQL_URL'] ?? '')));
-$parsedUrl = !empty($databaseUrl) ? parse_url($databaseUrl) : false;
-
-// Priority 2: Railway environment variables
-// Railway automatically sets: MYSQLHOST, MYSQLPORT, MYSQLDATABASE, MYSQLUSER, MYSQLPASSWORD
-$envHost = getenv('MYSQLHOST') ?: ($_ENV['MYSQLHOST'] ?? ($_SERVER['MYSQLHOST'] ?? ''));
-$envPort = getenv('MYSQLPORT') ?: ($_ENV['MYSQLPORT'] ?? ($_SERVER['MYSQLPORT'] ?? ''));
-$envName = getenv('MYSQLDATABASE') ?: ($_ENV['MYSQLDATABASE'] ?? ($_SERVER['MYSQLDATABASE'] ?? ''));
-$envUser = getenv('MYSQLUSER') ?: ($_ENV['MYSQLUSER'] ?? ($_SERVER['MYSQLUSER'] ?? ''));
+// Priority 1: Individual Railway MYSQL* variables
+$envHost = env_setting('MYSQLHOST');
+$envPort = env_setting('MYSQLPORT');
+$envName = env_setting('MYSQLDATABASE');
+$envUser = env_setting('MYSQLUSER');
 $envPass = getenv('MYSQLPASSWORD') !== false ? getenv('MYSQLPASSWORD') : ($_ENV['MYSQLPASSWORD'] ?? ($_SERVER['MYSQLPASSWORD'] ?? null));
 
-// Priority 3: Standard DB_* environment variables
-if (empty($envHost)) {
-    $envHost = getenv('DB_HOST') ?: ($_ENV['DB_HOST'] ?? ($_SERVER['DB_HOST'] ?? ''));
-}
-if (empty($envPort)) {
-    $envPort = getenv('DB_PORT') ?: ($_ENV['DB_PORT'] ?? ($_SERVER['DB_PORT'] ?? ''));
-}
-if (empty($envName)) {
-    $envName = getenv('DB_NAME') ?: (getenv('DB_DATABASE') ?: ($_ENV['DB_NAME'] ?? ($_SERVER['DB_NAME'] ?? '')));
-}
-if (empty($envUser)) {
-    $envUser = getenv('DB_USER') ?: (getenv('DB_USERNAME') ?: ($_ENV['DB_USER'] ?? ($_SERVER['DB_USER'] ?? '')));
-}
+// Priority 2: Standard DB_* variables (fallback if MYSQL* not defined)
+if ($envHost === '') $envHost = env_setting('DB_HOST');
+if ($envPort === '') $envPort = env_setting('DB_PORT');
+if ($envName === '') $envName = env_setting('DB_NAME', env_setting('DB_DATABASE'));
+if ($envUser === '') $envUser = env_setting('DB_USER', env_setting('DB_USERNAME'));
 if ($envPass === null) {
     $envPass = getenv('DB_PASS') !== false ? getenv('DB_PASS') : (getenv('DB_PASSWORD') !== false ? getenv('DB_PASSWORD') : ($_ENV['DB_PASS'] ?? ($_ENV['DB_PASSWORD'] ?? ($_SERVER['DB_PASS'] ?? null))));
 }
 
-// Check if URL provided values
-if ($parsedUrl) {
-    if (empty($envHost) && !empty($parsedUrl['host'])) $envHost = $parsedUrl['host'];
-    if (empty($envPort) && !empty($parsedUrl['port'])) $envPort = (string)$parsedUrl['port'];
-    if (empty($envName) && !empty($parsedUrl['path'])) $envName = ltrim($parsedUrl['path'], '/');
-    if (empty($envUser) && !empty($parsedUrl['user'])) $envUser = $parsedUrl['user'];
-    if ($envPass === null && isset($parsedUrl['pass'])) $envPass = $parsedUrl['pass'];
+// Priority 3: DATABASE_URL or MYSQL_URL (fills missing slots safely via parse_mysql_connection_url)
+$databaseUrl = env_setting('DATABASE_URL', env_setting('MYSQL_URL', ''));
+if ($databaseUrl !== '') {
+    $parsedUrl = parse_mysql_connection_url($databaseUrl);
+    if ($parsedUrl['ok']) {
+        if ($envHost === '') $envHost = $parsedUrl['host'];
+        if ($envPort === '') $envPort = $parsedUrl['port'];
+        if ($envName === '') $envName = $parsedUrl['database'];
+        if ($envUser === '') $envUser = $parsedUrl['user'];
+        if ($envPass === null) $envPass = $parsedUrl['pass'];
+    } else {
+        $dbConfigError = $parsedUrl['error'];
+        error_log('[DATABASE CONFIG ERROR] ' . $dbConfigError);
+    }
 }
+
+if ($envPort !== '' && (!ctype_digit((string)$envPort) || (int)$envPort < 1 || (int)$envPort > 65535)) {
+    $dbConfigError = 'Invalid database port configured (must be 1-65535).';
+    error_log('[DATABASE CONFIG ERROR] ' . $dbConfigError);
+}
+
+$hasEnvConfig = ($envHost !== '' || $databaseUrl !== '' || $envName !== '' || $envUser !== '');
 
 // --------------------------------------------------------
 // 2. Environment Auto-Detection & Definition
 // --------------------------------------------------------
-$httpHost = $_SERVER['HTTP_HOST'] ?? '';
-$isLocal = (
-    in_array($httpHost, ['localhost', '127.0.0.1', '::1']) ||
-    str_starts_with($httpHost, 'localhost:') ||
-    str_starts_with($httpHost, '127.0.0.1:') ||
-    str_starts_with($httpHost, '192.168.') ||
-    str_starts_with($httpHost, '10.') ||
-    str_starts_with($httpHost, '172.') ||
-    str_ends_with($httpHost, '.trycloudflare.com') ||
-    str_ends_with($httpHost, '.localtunnel.me') ||
-    str_ends_with($httpHost, '.ngrok-free.app') ||
-    str_ends_with($httpHost, '.ngrok.io') ||
-    (php_sapi_name() === 'cli' && empty($envHost))
+$httpHost = strtolower(trim((string)($_SERVER['HTTP_HOST'] ?? '')));
+$hostWithoutPort = $httpHost;
+if (str_starts_with($httpHost, '[')) {
+    $bracketEnd = strpos($httpHost, ']');
+    $hostWithoutPort = $bracketEnd !== false ? substr($httpHost, 0, $bracketEnd + 1) : $httpHost;
+} elseif (substr_count($httpHost, ':') === 1) {
+    $hostWithoutPort = explode(':', $httpHost, 2)[0];
+}
+
+$isRfc1918Private = (
+    str_starts_with($hostWithoutPort, '10.') ||
+    str_starts_with($hostWithoutPort, '192.168.') ||
+    (bool)preg_match('/^172\.(1[6-9]|2[0-9]|3[0-1])\./', $hostWithoutPort)
 );
 
-$hasEnvConfig = !empty($envHost);
-$isProduction = $hasEnvConfig || !$isLocal;
+$isLocal = (
+    $rawAppEnv !== 'production' &&
+    (
+        in_array($hostWithoutPort, ['localhost', '127.0.0.1', '::1', '[::1]'], true) ||
+        $isRfc1918Private ||
+        (php_sapi_name() === 'cli' && !$hasEnvConfig)
+    )
+);
 
-if ($hasEnvConfig) {
-    // Railway / Docker / Cloud production configuration from environment
+$isProduction = ($rawAppEnv === 'production') || $hasEnvConfig || !$isLocal;
+$resolvedAppEnv = $rawAppEnv !== '' ? $rawAppEnv : ($isProduction ? 'production' : 'local');
+$resolvedAppDebug = !$isProduction && filter_var($rawAppDebug, FILTER_VALIDATE_BOOLEAN);
+
+if (!defined('APP_IS_PRODUCTION')) define('APP_IS_PRODUCTION', $isProduction);
+if (!defined('APP_ENV')) define('APP_ENV', $resolvedAppEnv);
+if (!defined('APP_DEBUG')) define('APP_DEBUG', $resolvedAppDebug);
+if (!defined('APP_URL')) define('APP_URL', $rawAppUrl !== '' ? rtrim($rawAppUrl, '/') : '');
+if (!defined('DB_CONFIG_ERROR')) define('DB_CONFIG_ERROR', $dbConfigError);
+
+if (APP_IS_PRODUCTION && php_sapi_name() !== 'cli') {
+    @ini_set('display_errors', '0');
+    @ini_set('display_startup_errors', '0');
+}
+
+if ($dbConfigError !== '') {
+    if (!defined('DB_HOST')) define('DB_HOST', '');
+    if (!defined('DB_NAME')) define('DB_NAME', '');
+    if (!defined('DB_USER')) define('DB_USER', '');
+    if (!defined('DB_PASS')) define('DB_PASS', '');
+    if (!defined('DB_PORT')) define('DB_PORT', '3306');
+} elseif ($hasEnvConfig) {
+    // Explicit production / Docker / Railway configuration (do NOT silently substitute localhost defaults on partial vars)
+    if ($envHost === '' || $envName === '' || $envUser === '') {
+        $missingFields = [];
+        if ($envHost === '') $missingFields[] = 'host';
+        if ($envName === '') $missingFields[] = 'database';
+        if ($envUser === '') $missingFields[] = 'username';
+        error_log('[DATABASE CONFIG ERROR] Incomplete environment database variables (missing: ' . implode(', ', $missingFields) . ').');
+    }
     if (!defined('DB_HOST')) define('DB_HOST', $envHost);
-    if (!defined('DB_NAME')) define('DB_NAME', !empty($envName) ? $envName : 'cinema_booking');
-    if (!defined('DB_USER')) define('DB_USER', !empty($envUser) ? $envUser : 'root');
+    if (!defined('DB_NAME')) define('DB_NAME', $envName);
+    if (!defined('DB_USER')) define('DB_USER', $envUser);
     if (!defined('DB_PASS')) define('DB_PASS', $envPass !== null ? $envPass : '');
-    if (!defined('DB_PORT')) define('DB_PORT', !empty($envPort) ? $envPort : '3306');
+    if (!defined('DB_PORT')) define('DB_PORT', $envPort !== '' ? $envPort : '3306');
 } elseif ($isLocal) {
-    // Local development configuration (XAMPP / Localhost)
+    // Local development configuration (XAMPP / Localhost without DB env vars)
     if (!defined('DB_HOST')) define('DB_HOST', 'localhost');
     if (!defined('DB_NAME')) define('DB_NAME', 'cinema_booking');
     if (!defined('DB_USER')) define('DB_USER', 'root');
     if (!defined('DB_PASS')) define('DB_PASS', '');
     if (!defined('DB_PORT')) define('DB_PORT', '3306');
 } else {
-    // Remote / Production without provided environment variables (Strictly no hardcoded credentials)
+    // Remote / Production without provided environment variables (Strictly fail-closed)
     if (!defined('DB_HOST')) define('DB_HOST', '');
     if (!defined('DB_NAME')) define('DB_NAME', '');
     if (!defined('DB_USER')) define('DB_USER', '');
@@ -127,6 +279,11 @@ function getDBConnection(): PDO {
 
         try {
             $pdo = new PDO($dsn, DB_USER, DB_PASS, $options);
+            $offsetSecs = (new DateTimeZone(APP_TIMEZONE))->getOffset(new DateTime('now', new DateTimeZone('UTC')));
+            $sign = $offsetSecs >= 0 ? '+' : '-';
+            $absSecs = abs($offsetSecs);
+            $tzSql = sprintf('%s%02d:%02d', $sign, intdiv($absSecs, 3600), intdiv($absSecs % 3600, 60));
+            $pdo->exec("SET time_zone = '{$tzSql}'");
         } catch (PDOException $e) {
             // Log technical details securely on the server
             error_log("Database Connection Failure: " . $e->getMessage() . " (Code: " . $e->getCode() . ")");
@@ -148,9 +305,9 @@ function getDBConnection(): PDO {
  * Diagnostic screen when the database cannot be found
  */
 function renderDatabaseMissingError(): string {
-    global $isProduction;
+    $isProd = defined('APP_IS_PRODUCTION') ? APP_IS_PRODUCTION : !empty($GLOBALS['isProduction']);
 
-    if ($isProduction) {
+    if ($isProd) {
         return '
         <!DOCTYPE html>
         <html lang="en">
@@ -228,9 +385,9 @@ function renderDatabaseMissingError(): string {
  * Diagnostic screen for connection errors
  */
 function renderDatabaseConnectionError(string $debugMessage = ''): string {
-    global $isProduction;
+    $isProd = defined('APP_IS_PRODUCTION') ? APP_IS_PRODUCTION : !empty($GLOBALS['isProduction']);
 
-    if ($isProduction) {
+    if ($isProd) {
         // Safe, generic production error page: NEVER expose host, user, password, or DSN
         return '
         <!DOCTYPE html>

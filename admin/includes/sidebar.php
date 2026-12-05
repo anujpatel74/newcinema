@@ -41,9 +41,11 @@ $activeNav = basename($_SERVER['PHP_SELF']);
         <a href="<?= base_url('admin/bookings.php') ?>" class="nav-link <?= $activeNav === 'bookings.php' ? 'active' : '' ?>" title="Bookings & Tickets">
             <i class="bi bi-ticket-perforated"></i><span class="sidebar-label">Bookings &amp; Tickets</span>
         </a>
+        <?php if (has_admin_role(['superadmin', 'admin'])): ?>
         <a href="<?= base_url('admin/users.php') ?>" class="nav-link <?= $activeNav === 'users.php' ? 'active' : '' ?>" title="User Accounts">
             <i class="bi bi-people"></i><span class="sidebar-label">User Accounts</span>
         </a>
+        <?php endif; ?>
 
         <div class="admin-nav-section-label mt-3">System</div>
         <a href="<?= base_url('admin/profile.php') ?>" class="nav-link <?= $activeNav === 'profile.php' ? 'active' : '' ?>" title="Security & Profile">
@@ -52,8 +54,11 @@ $activeNav = basename($_SERVER['PHP_SELF']);
         <a href="<?= base_url('index.php') ?>" target="_blank" class="nav-link" title="Customer Site">
             <i class="bi bi-box-arrow-up-right"></i><span class="sidebar-label">Customer Site</span>
         </a>
-        <a href="<?= base_url('admin/logout.php') ?>" class="nav-link text-danger" title="Sign Out">
-            <i class="bi bi-box-arrow-right"></i><span class="sidebar-label">Sign Out</span>
-        </a>
+        <form action="<?= base_url('admin/logout.php') ?>" method="POST" class="m-0">
+            <?= csrf_input() ?>
+            <button type="submit" class="nav-link text-danger bg-transparent border-0 w-100 text-start" title="Sign Out">
+                <i class="bi bi-box-arrow-right"></i><span class="sidebar-label">Sign Out</span>
+            </button>
+        </form>
     </nav>
 </aside>

@@ -29,7 +29,12 @@ $stmt = $pdo->prepare("
     JOIN movies m ON s.movie_id = m.id
     JOIN theatres t ON s.theatre_id = t.id
     JOIN screens sc ON s.screen_id = sc.id
-    LEFT JOIN payments p ON p.booking_id = b.id
+    LEFT JOIN payments p ON p.id = (
+        SELECT p2.id FROM payments p2
+        WHERE p2.booking_id = b.id
+        ORDER BY CASE WHEN p2.payment_status IN ('success', 'refund_pending', 'refunded') THEN 0 ELSE 1 END, p2.id DESC
+        LIMIT 1
+    )
     WHERE b.user_id = ?
     ORDER BY b.created_at DESC
 ");
@@ -55,6 +60,8 @@ $activeTab = $_GET['tab'] ?? 'history';
 if (!in_array($activeTab, ['upcoming', 'history', 'cancelled', 'settings'], true)) {
     $activeTab = 'history';
 }
+
+$extraJs = '<script src="' . asset_url('js/my-bookings.js') . '"></script>';
 
 include __DIR__ . '/includes/header.php';
 ?>
@@ -104,7 +111,7 @@ include __DIR__ . '/includes/header.php';
     </div>
 
     <!-- Dashboard Tabs: Upcoming / Booking History / Cancelled / Account Settings -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4" id="bookingsTabContainer" data-initial-tab="<?= htmlspecialchars($activeTab) ?>">
         <div class="filter-segmented-rail" role="tablist">
             <button type="button" class="filter-seg-btn booking-tab-btn <?= $activeTab === 'upcoming' ? 'active' : '' ?>" data-booking-tab="upcoming">
                 Upcoming (<?= $upcomingCount ?>)
@@ -138,8 +145,10 @@ include __DIR__ . '/includes/header.php';
                         $isCancelled = ($b['booking_status'] === 'cancelled');
                         $showDateTime = strtotime($b['show_date'] . ' ' . $b['show_time']);
                         $isUpcoming = ($showDateTime >= $nowTs && in_array($b['booking_status'], ['confirmed', 'pending'], true));
-                        $isDemoTxn = str_starts_with((string)($b['transaction_ref'] ?? ''), 'DEMO-') || str_starts_with((string)($b['razorpay_payment_id'] ?? ''), 'DEMO-');
-                        $payStatusLabel = strtoupper((string)($b['payment_status'] ?? 'pending')) . ($isDemoTxn ? ' · DEMO ONLY' : ($isConfirmed ? ' · VERIFIED' : ''));
+                        $isDemoTxn = is_demo_payment($b);
+                        $rawPaySt = (string)($b['payment_status'] ?? 'pending');
+                        $payStatusDisplay = $rawPaySt === 'refund_pending' ? 'REFUND PENDING (AWAITING RAZORPAY)' : ($rawPaySt === 'refunded' ? 'REFUNDED (CONFIRMED)' : strtoupper($rawPaySt));
+                        $payStatusLabel = $payStatusDisplay . ($isDemoTxn ? ' · DEMO ONLY' : ($isConfirmed ? ' · VERIFIED' : ''));
 
                         $detailPayload = [
                             'reference'     => $b['booking_reference'],
@@ -179,6 +188,11 @@ include __DIR__ . '/includes/header.php';
                                         <span class="badge-dark-clean">Hold Expired</span>
                                     <?php else: ?>
                                         <span class="badge bg-danger bg-opacity-25 text-danger border border-danger border-opacity-25">Cancelled</span>
+                                    <?php endif; ?>
+                                    <?php if (($b['payment_status'] ?? '') === 'refund_pending'): ?>
+                                        <span class="badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50 fs-xs">Refund Pending</span>
+                                    <?php elseif (($b['payment_status'] ?? '') === 'refunded'): ?>
+                                        <span class="badge bg-info bg-opacity-25 text-info border border-info border-opacity-50 fs-xs">Refunded (Confirmed)</span>
                                     <?php endif; ?>
                                     <?php if ($isDemoTxn): ?>
                                         <span class="badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50 fs-xs">DEMO ONLY</span>
@@ -348,76 +362,5 @@ include __DIR__ . '/includes/header.php';
         </div>
     </div>
 </div>
-
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-    const tabBtns = document.querySelectorAll('.booking-tab-btn');
-    const cards = document.querySelectorAll('.booking-history-card');
-    const emptyBox = document.getElementById('bookingsTabEmpty');
-    const bookingsPanel = document.getElementById('bookingsPanel');
-    const settingsPanel = document.getElementById('settingsPanel');
-
-    function switchTab(tab) {
-        tabBtns.forEach(b => b.classList.toggle('active', b.getAttribute('data-booking-tab') === tab));
-
-        if (tab === 'settings') {
-            if (bookingsPanel) bookingsPanel.classList.add('d-none');
-            if (settingsPanel) settingsPanel.classList.remove('d-none');
-            return;
-        }
-
-        if (settingsPanel) settingsPanel.classList.add('d-none');
-        if (bookingsPanel) bookingsPanel.classList.remove('d-none');
-
-        let count = 0;
-        cards.forEach(card => {
-            const isUp = card.getAttribute('data-is-upcoming') === '1';
-            const isCan = card.getAttribute('data-is-cancelled') === '1';
-            let show = false;
-            if (tab === 'history') show = true;
-            else if (tab === 'upcoming') show = isUp;
-            else if (tab === 'cancelled') show = isCan;
-
-            card.style.display = show ? '' : 'none';
-            if (show) count++;
-        });
-
-        if (emptyBox) emptyBox.classList.toggle('d-none', count > 0);
-    }
-
-    tabBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-            switchTab(btn.getAttribute('data-booking-tab'));
-        });
-    });
-
-    // Apply initial tab filtering on load
-    const initialTab = '<?= htmlspecialchars($activeTab) ?>';
-    switchTab(initialTab);
-
-    // Booking Details modal
-    const detailModalEl = document.getElementById('bookingDetailModal');
-    const detailModal = detailModalEl ? new bootstrap.Modal(detailModalEl) : null;
-    document.querySelectorAll('.btn-view-booking-detail').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const d = JSON.parse(btn.getAttribute('data-booking') || '{}');
-            document.getElementById('mdRef').textContent = d.reference || '-';
-            document.getElementById('mdMovie').textContent = d.movie_title || '-';
-            document.getElementById('mdTheatre').textContent = (d.theatre_name || '') + (d.theatre_addr ? ' — ' + d.theatre_addr : '');
-            document.getElementById('mdShowtime').textContent = d.show_datetime || '-';
-            document.getElementById('mdScreen').textContent = d.screen || '-';
-            document.getElementById('mdSeats').textContent = d.seats || '-';
-            document.getElementById('mdStatus').textContent = d.status || '-';
-            document.getElementById('mdSubtotal').textContent = d.subtotal || '-';
-            document.getElementById('mdFee').textContent = d.fee || '-';
-            document.getElementById('mdTax').textContent = d.tax || '-';
-            document.getElementById('mdTotal').textContent = d.grand_total || '-';
-            document.getElementById('mdVia').textContent = d.payment_via || '-';
-            document.getElementById('mdPayRef').textContent = d.payment_ref || '-';
-            if (detailModal) detailModal.show();
-        });
-    });
-});
-</script>
 
 <?php include __DIR__ . '/includes/footer.php'; ?>

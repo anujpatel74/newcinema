@@ -148,7 +148,9 @@ include __DIR__ . '/includes/header.php';
                 <span class="badge badge-gold-pill">INR ₹</span>
             </div>
             <div class="p-3" style="height: 270px;">
-                <canvas id="revenueChart"></canvas>
+                <canvas id="revenueChart"
+                        data-labels="<?= htmlspecialchars(json_encode($chartDates), ENT_QUOTES, 'UTF-8') ?>"
+                        data-values="<?= htmlspecialchars(json_encode($chartRevenues), ENT_QUOTES, 'UTF-8') ?>"></canvas>
             </div>
         </div>
     </div>
@@ -159,7 +161,8 @@ include __DIR__ . '/includes/header.php';
                 <h5 class="text-white fw-bold m-0"><i class="bi bi-pie-chart text-gold me-2"></i>Booking Status Split</h5>
             </div>
             <div class="p-3 d-flex align-items-center justify-content-center" style="height: 270px;">
-                <canvas id="statusBreakdownChart"></canvas>
+                <canvas id="statusBreakdownChart"
+                        data-status-values="<?= htmlspecialchars(json_encode($statusChartData), ENT_QUOTES, 'UTF-8') ?>"></canvas>
             </div>
         </div>
     </div>
@@ -248,70 +251,5 @@ include __DIR__ . '/includes/header.php';
         </div>
     </div>
 </div>
-
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    if (typeof window.Chart === 'undefined') return;
-
-    const chartLabels = <?= json_encode($chartDates) ?>;
-    const chartValues = <?= json_encode($chartRevenues) ?>;
-    const statusValues = <?= json_encode($statusChartData) ?>;
-
-    const revCanvas = document.getElementById('revenueChart');
-    if (revCanvas) {
-        new Chart(revCanvas, {
-            type: 'bar',
-            data: {
-                labels: chartLabels.length ? chartLabels : ['No Data'],
-                datasets: [{
-                    label: 'Confirmed Revenue (INR)',
-                    data: chartValues.length ? chartValues : [0],
-                    backgroundColor: 'rgba(201, 164, 92, 0.72)',
-                    borderColor: '#E7D5A5',
-                    borderWidth: 1,
-                    borderRadius: 6
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { labels: { color: '#A6A9B0', font: { family: 'Inter' } } }
-                },
-                scales: {
-                    x: { ticks: { color: '#A6A9B0' }, grid: { color: 'rgba(41, 47, 58, 0.45)' } },
-                    y: { ticks: { color: '#A6A9B0' }, grid: { color: 'rgba(41, 47, 58, 0.45)' } }
-                }
-            }
-        });
-    }
-
-    const statusCanvas = document.getElementById('statusBreakdownChart');
-    if (statusCanvas) {
-        new Chart(statusCanvas, {
-            type: 'doughnut',
-            data: {
-                labels: ['Confirmed', 'Pending', 'Failed', 'Expired', 'Cancelled'],
-                datasets: [{
-                    data: statusValues,
-                    backgroundColor: ['#2EA043', '#C9A45C', '#D14D54', '#6E7380', '#8E354A'],
-                    borderColor: '#171D28',
-                    borderWidth: 2
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: {
-                        position: 'bottom',
-                        labels: { color: '#A6A9B0', boxWidth: 12, padding: 12 }
-                    }
-                }
-            }
-        });
-    }
-});
-</script>
 
 <?php include __DIR__ . '/includes/footer.php'; ?>

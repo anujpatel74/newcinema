@@ -10,20 +10,31 @@ $pdo = getDBConnection();
 
 $action = $_POST['action'] ?? '';
 
-// Handle Delete Show
+// Handle Delete / Safe Cancel Show (preserves historical bookings & payments)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'delete') {
+    require_admin_role(['superadmin', 'admin']);
     $token = $_POST['csrf_token'] ?? '';
     if (verify_csrf($token)) {
         $showId = (int)($_POST['id'] ?? 0);
-        $stmt = $pdo->prepare("DELETE FROM shows WHERE id = ?");
-        $stmt->execute([$showId]);
-        set_flash('success', 'Showtime deleted successfully.');
+        if ($showId > 0) {
+            $bkCnt = $pdo->prepare("SELECT COUNT(*) FROM bookings WHERE show_id = ?");
+            $bkCnt->execute([$showId]);
+            if ((int)$bkCnt->fetchColumn() > 0) {
+                $pdo->prepare("UPDATE shows SET status = 'cancelled' WHERE id = ?")->execute([$showId]);
+                set_flash('warning', 'Show marked as cancelled instead of deleting to preserve booking & payment history.');
+            } else {
+                $stmt = $pdo->prepare("DELETE FROM shows WHERE id = ?");
+                $stmt->execute([$showId]);
+                set_flash('success', 'Showtime deleted successfully.');
+            }
+        }
     }
     redirect(base_url('admin/shows.php'));
 }
 
-// Handle Add Show
+// Handle Add Show (allowed for superadmin, admin, manager)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'create') {
+    require_admin_role(['superadmin', 'admin', 'manager']);
     $token = $_POST['csrf_token'] ?? '';
     if (!verify_csrf($token)) {
         set_flash('danger', 'Security validation failed.');
@@ -33,14 +44,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'create') {
     $movieId = (int)($_POST['movie_id'] ?? 0);
     $theatreId = (int)($_POST['theatre_id'] ?? 0);
     $screenId = (int)($_POST['screen_id'] ?? 0);
-    $showDate = $_POST['show_date'] ?? date('Y-m-d');
-    $showTime = $_POST['show_time'] ?? '18:00:00';
+    $showDate = trim($_POST['show_date'] ?? date('Y-m-d'));
+    $showTime = trim($_POST['show_time'] ?? '18:00:00');
+    if (strlen($showTime) === 5) {
+        $showTime .= ':00';
+    }
     $regPrice = (float)($_POST['regular_price'] ?? 200.00);
     $premPrice = (float)($_POST['premium_price'] ?? 300.00);
     $recPrice = (float)($_POST['recliner_price'] ?? 450.00);
 
-    if ($movieId <= 0 || $theatreId <= 0 || $screenId <= 0) {
-        set_flash('danger', 'Please select valid movie, theatre, and screen.');
+    if ($movieId <= 0 || $theatreId <= 0 || $screenId <= 0 || $regPrice <= 0 || $premPrice <= 0 || $recPrice <= 0) {
+        set_flash('danger', 'Please select valid movie, theatre, screen, and positive prices.');
+        redirect(base_url('admin/shows.php'));
+    }
+
+    // Verify selected screen belongs to selected theatre and both are active
+    $scCheck = $pdo->prepare("SELECT sc.id FROM screens sc JOIN theatres t ON sc.theatre_id = t.id WHERE sc.id = ? AND sc.theatre_id = ? AND sc.is_active = 1 AND t.is_active = 1 LIMIT 1");
+    $scCheck->execute([$screenId, $theatreId]);
+    if (!$scCheck->fetch()) {
+        set_flash('danger', 'Selected screen does not belong to the chosen active theatre.');
+        redirect(base_url('admin/shows.php'));
+    }
+
+    // Prevent double-booking exact same screen slot
+    $dupSlot = $pdo->prepare("SELECT id FROM shows WHERE screen_id = ? AND show_date = ? AND show_time = ? AND status = 'active' LIMIT 1");
+    $dupSlot->execute([$screenId, $showDate, $showTime]);
+    if ($dupSlot->fetch()) {
+        set_flash('danger', 'A show is already scheduled for that screen, date, and time.');
         redirect(base_url('admin/shows.php'));
     }
 
@@ -53,10 +83,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'create') {
     redirect(base_url('admin/shows.php'));
 }
 
-// Fetch shows
+// Fetch shows (only count confirmed or unexpired pending seats toward live occupancy)
 $shows = $pdo->query("
-    SELECT s.*, m.title AS movie_title, m.poster_url, t.name AS theatre_name, sc.screen_name, sc.screen_type,
-           (SELECT COUNT(*) FROM booking_seats bs WHERE bs.show_id = s.id) AS booked_count
+    SELECT s.*, m.title AS movie_title, m.poster_url, t.name AS theatre_name, sc.screen_name, sc.screen_type, sc.total_seats,
+           (SELECT COUNT(*)
+            FROM booking_seats bs
+            JOIN bookings b ON bs.booking_id = b.id
+            WHERE bs.show_id = s.id
+              AND (b.booking_status = 'confirmed' OR (b.booking_status = 'pending' AND b.expires_at > NOW()))
+           ) AS booked_count
     FROM shows s
     JOIN movies m ON s.movie_id = m.id
     JOIN theatres t ON s.theatre_id = t.id
@@ -64,9 +99,9 @@ $shows = $pdo->query("
     ORDER BY s.show_date DESC, s.show_time ASC
 ")->fetchAll();
 
-$movies = $pdo->query("SELECT id, title FROM movies WHERE status = 'now_showing' ORDER BY title ASC")->fetchAll();
-$theatres = $pdo->query("SELECT id, name FROM theatres ORDER BY name ASC")->fetchAll();
-$screens = $pdo->query("SELECT id, theatre_id, screen_name FROM screens ORDER BY screen_name ASC")->fetchAll();
+$movies = $pdo->query("SELECT id, title FROM movies WHERE status IN ('now_showing', 'coming_soon') ORDER BY title ASC")->fetchAll();
+$theatres = $pdo->query("SELECT id, name FROM theatres WHERE is_active = 1 ORDER BY name ASC")->fetchAll();
+$screens = $pdo->query("SELECT id, theatre_id, screen_name FROM screens WHERE is_active = 1 ORDER BY screen_name ASC")->fetchAll();
 
 include __DIR__ . '/includes/header.php';
 ?>
@@ -124,22 +159,27 @@ include __DIR__ . '/includes/header.php';
                         </td>
                         <td>
                             <span class="badge badge-gold-pill">
-                                <?= (int)$sh['booked_count'] ?> / 60 Booked
+                                <?= (int)$sh['booked_count'] ?> / <?= (int)($sh['total_seats'] ?: 60) ?> Booked
                             </span>
+                            <?php if ($sh['status'] !== 'active'): ?>
+                                <span class="badge bg-danger bg-opacity-25 text-danger ms-1 text-uppercase"><?= htmlspecialchars($sh['status']) ?></span>
+                            <?php endif; ?>
                         </td>
                         <td class="text-end">
                             <a href="<?= base_url('seats.php?show_id=' . $sh['id']) ?>" target="_blank" class="btn btn-sm btn-outline-info rounded-circle me-1" title="View Seat Layout">
                                 <i class="bi bi-grid-3x3"></i>
                             </a>
 
-                            <form action="" method="POST" class="d-inline" onsubmit="return confirm('Delete this scheduled show?');">
+                            <?php if (has_admin_role(['superadmin', 'admin']) && $sh['status'] === 'active'): ?>
+                            <form action="" method="POST" class="d-inline" onsubmit="return confirm('Delete or cancel this scheduled show? Existing bookings will be preserved.');">
                                 <?= csrf_input() ?>
                                 <input type="hidden" name="action" value="delete">
                                 <input type="hidden" name="id" value="<?= $sh['id'] ?>">
-                                <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle" title="Delete">
+                                <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle" title="Delete / Cancel Show">
                                     <i class="bi bi-trash"></i>
                                 </button>
                             </form>
+                            <?php endif; ?>
                         </td>
                     </tr>
                 <?php endforeach; ?>
@@ -220,35 +260,12 @@ include __DIR__ . '/includes/header.php';
 
                 <div class="modal-footer border-secondary border-opacity-25">
                     <button type="button" class="btn btn-outline-light rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-cinematic-gradient rounded-pill px-4">Publish Show</button>
+                    <button type="submit" class="btn btn-admin-gold rounded-pill px-4">Publish Show</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
-
-<script>
-function filterScreens() {
-    const theatreId = document.getElementById('theatreSelect').value;
-    const screenSelect = document.getElementById('screenSelect');
-    const options = screenSelect.querySelectorAll('option');
-
-    let firstMatch = null;
-    options.forEach(opt => {
-        if (opt.getAttribute('data-theatre') === theatreId) {
-            opt.style.display = 'block';
-            if (!firstMatch) firstMatch = opt;
-        } else {
-            opt.style.display = 'none';
-        }
-    });
-
-    if (firstMatch) {
-        screenSelect.value = firstMatch.value;
-    }
-}
-filterScreens();
-</script>
 
 <?php include __DIR__ . '/includes/footer.php'; ?>
 

@@ -46,10 +46,10 @@ function get_trending_movies(int $limit = 5): array {
 
 function get_all_movies(?string $status = null, ?string $genre = null, ?string $language = null, ?string $search = null): array {
     $pdo = getDBConnection();
-    $sql = "SELECT * FROM movies WHERE 1=1";
+    $sql = "SELECT * FROM movies WHERE status != 'archived'";
     $params = [];
 
-    if (!empty($status)) {
+    if (!empty($status) && in_array($status, ['now_showing', 'coming_soon'], true)) {
         $sql .= " AND status = ?";
         $params[] = $status;
     }
@@ -95,10 +95,19 @@ function get_movie_by_id_or_slug($identifier): ?array {
 function get_movie_show_dates(int $movieId): array {
     $pdo = getDBConnection();
     $stmt = $pdo->prepare("
-        SELECT DISTINCT show_date 
-        FROM shows 
-        WHERE movie_id = ? AND show_date >= CURDATE() AND status = 'active'
-        ORDER BY show_date ASC
+        SELECT DISTINCT s.show_date 
+        FROM shows s
+        JOIN theatres t ON s.theatre_id = t.id
+        JOIN screens sc ON s.screen_id = sc.id
+        JOIN movies m ON s.movie_id = m.id
+        WHERE s.movie_id = ?
+          AND s.show_date >= CURDATE()
+          AND s.status = 'active'
+          AND t.is_active = 1
+          AND sc.is_active = 1
+          AND m.status IN ('now_showing', 'coming_soon')
+          AND CONCAT(s.show_date, ' ', s.show_time) >= NOW()
+        ORDER BY s.show_date ASC
         LIMIT 7
     ");
     $stmt->execute([$movieId]);
@@ -118,7 +127,14 @@ function get_movie_theatre_shows(int $movieId, string $showDate, ?int $cityId = 
         FROM shows s
         JOIN theatres t ON s.theatre_id = t.id
         JOIN screens sc ON s.screen_id = sc.id
-        WHERE s.movie_id = ? AND s.show_date = ? AND s.status = 'active'
+        JOIN movies m ON s.movie_id = m.id
+        WHERE s.movie_id = ?
+          AND s.show_date = ?
+          AND s.status = 'active'
+          AND t.is_active = 1
+          AND sc.is_active = 1
+          AND m.status IN ('now_showing', 'coming_soon')
+          AND CONCAT(s.show_date, ' ', s.show_time) >= NOW()
     ";
     $params = [$movieId, $showDate];
 
@@ -157,7 +173,7 @@ function get_movie_theatre_shows(int $movieId, string $showDate, ?int $cityId = 
  */
 function get_genre_summary(int $limit = 8): array {
     $pdo = getDBConnection();
-    $rows = $pdo->query("SELECT genre FROM movies")->fetchAll(PDO::FETCH_COLUMN);
+    $rows = $pdo->query("SELECT genre FROM movies WHERE status != 'archived'")->fetchAll(PDO::FETCH_COLUMN);
     $counts = [];
 
     foreach ($rows as $genreList) {
@@ -178,6 +194,6 @@ function get_genre_summary(int $limit = 8): array {
  */
 function get_available_languages(): array {
     $pdo = getDBConnection();
-    return $pdo->query("SELECT DISTINCT language FROM movies WHERE language IS NOT NULL AND language != '' ORDER BY language ASC")->fetchAll(PDO::FETCH_COLUMN);
+    return $pdo->query("SELECT DISTINCT language FROM movies WHERE status != 'archived' AND language IS NOT NULL AND language != '' ORDER BY language ASC")->fetchAll(PDO::FETCH_COLUMN);
 }
 

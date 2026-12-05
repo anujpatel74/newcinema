@@ -29,10 +29,15 @@ $user = current_user();
             </button>
             <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-city" aria-labelledby="cityDropdown">
                 <li class="dropdown-header text-uppercase fs-xs text-muted">Select City</li>
-                <?php foreach ($allCities as $city): ?>
+                <?php
+                $cityQueryParams = $_GET;
+                foreach ($allCities as $city):
+                    $cityQueryParams['city'] = (int)$city['id'];
+                    $cityHref = '?' . htmlspecialchars(http_build_query($cityQueryParams), ENT_QUOTES, 'UTF-8');
+                ?>
                     <li>
                         <a class="dropdown-item <?= ($city['id'] == $selectedCity['id']) ? 'active' : '' ?>" 
-                           href="?city=<?= (int)$city['id'] ?>">
+                           href="<?= $cityHref ?>">
                             <?= htmlspecialchars($city['name']) ?>
                         </a>
                     </li>
@@ -116,9 +121,12 @@ $user = current_user();
                             </li>
                             <li><hr class="dropdown-divider border-secondary border-opacity-25 my-1"></li>
                             <li>
-                                <a class="dropdown-item py-2 small text-danger" href="<?= base_url('logout.php') ?>">
-                                    <i class="bi bi-box-arrow-right me-2"></i>Sign Out
-                                </a>
+                                <form action="<?= base_url('logout.php') ?>" method="POST" class="m-0">
+                                    <?= csrf_input() ?>
+                                    <button type="submit" class="dropdown-item py-2 small text-danger bg-transparent border-0 w-100 text-start">
+                                        <i class="bi bi-box-arrow-right me-2"></i>Sign Out
+                                    </button>
+                                </form>
                             </li>
                         </ul>
                     </div>

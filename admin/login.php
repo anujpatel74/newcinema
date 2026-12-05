@@ -22,28 +22,37 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (empty($usernameOrEmail) || empty($password)) {
             $error = 'Please enter both username/email and password.';
         } else {
-            $pdo = getDBConnection();
-            $stmt = $pdo->prepare("
-                SELECT * FROM admins 
-                WHERE (username = ? OR email = ?) AND status = 'active'
-                LIMIT 1
-            ");
-            $stmt->execute([$usernameOrEmail, $usernameOrEmail]);
-            $admin = $stmt->fetch();
-
-            if ($admin && password_verify($password, $admin['password'])) {
-                session_regenerate_id(true);
-
-                $_SESSION['admin_id'] = $admin['id'];
-                $_SESSION['admin_username'] = $admin['username'];
-                $_SESSION['admin_name'] = $admin['full_name'];
-                $_SESSION['admin_email'] = $admin['email'];
-                $_SESSION['admin_role'] = $admin['role'];
-
-                set_flash('success', 'Welcome to Admin Control, ' . htmlspecialchars($admin['full_name']) . '!');
-                redirect(base_url('admin/index.php'));
+            $retryWait = check_login_rate_limit('admin_login', $usernameOrEmail);
+            if ($retryWait > 0) {
+                $error = "Too many failed login attempts. Please wait {$retryWait} seconds before retrying.";
             } else {
-                $error = 'Invalid administrator credentials or inactive account.';
+                $pdo = getDBConnection();
+                $stmt = $pdo->prepare("
+                    SELECT * FROM admins 
+                    WHERE (username = ? OR email = ?) AND status = 'active'
+                    LIMIT 1
+                ");
+                $stmt->execute([$usernameOrEmail, $usernameOrEmail]);
+                $admin = $stmt->fetch();
+
+                if ($admin && password_verify($password, $admin['password'])) {
+                    clear_login_rate_limit('admin_login', $usernameOrEmail);
+                    session_regenerate_id(true);
+
+                    $_SESSION['admin_id'] = $admin['id'];
+                    $_SESSION['admin_username'] = $admin['username'];
+                    $_SESSION['admin_name'] = $admin['full_name'];
+                    $_SESSION['admin_email'] = $admin['email'];
+                    $_SESSION['admin_role'] = $admin['role'];
+
+                    set_flash('success', 'Welcome to Admin Control, ' . htmlspecialchars($admin['full_name']) . '!');
+                    redirect(base_url('admin/index.php'));
+                } else {
+                    $lockRemaining = record_failed_login_attempt('admin_login', $usernameOrEmail);
+                    $error = $lockRemaining > 0
+                        ? "Too many failed attempts. Please wait {$lockRemaining} seconds."
+                        : 'Invalid administrator credentials or inactive account.';
+                }
             }
         }
     }

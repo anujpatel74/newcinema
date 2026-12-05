@@ -21,7 +21,12 @@ if ($booking['user_id'] != $_SESSION['user_id'] && !is_admin_logged_in()) {
 
 $pageTitle = 'Booking Confirmed - ' . $booking['booking_reference'];
 $paymentRefDisplay = $booking['razorpay_payment_id'] ?: ($booking['transaction_ref'] ?: 'N/A');
-$isDemoMode = str_starts_with((string)($booking['transaction_ref'] ?? ''), 'DEMO-') || str_starts_with((string)($booking['razorpay_payment_id'] ?? ''), 'DEMO-');
+$isDemoMode = is_demo_payment($booking);
+$emailNotice = null;
+if (!empty($_SESSION['last_email_status']) && ($_SESSION['last_email_status']['ref'] ?? '') === $booking['booking_reference']) {
+    $emailNotice = $_SESSION['last_email_status'];
+    unset($_SESSION['last_email_status']);
+}
 
 include __DIR__ . '/includes/header.php';
 ?>
@@ -44,7 +49,13 @@ include __DIR__ . '/includes/header.php';
                     <?php endif; ?>
                 </span>
                 <h1 class="text-white fw-bold mb-2">Booking Confirmed</h1>
-                <p class="text-secondary small mb-4">Your digital boarding pass is active and ready for auditorium check-in.</p>
+                <p class="text-secondary small mb-3">Your digital boarding pass is active and ready for auditorium check-in.</p>
+
+                <?php if (!empty($emailNotice['sent']) && !empty($booking['user_email'])): ?>
+                    <div class="alert alert-success border border-success border-opacity-50 fs-xs d-inline-block py-1 px-3 mb-3">
+                        <i class="bi bi-envelope-check me-1"></i>Confirmation emailed via SMTP to <?= htmlspecialchars($booking['user_email']) ?>
+                    </div>
+                <?php endif; ?>
 
                 <div class="p-3 rounded-2 mb-4 d-inline-block mx-auto bg-surface border border-gold">
                     <span class="text-secondary fs-xs text-uppercase d-block">Booking Reference</span>
@@ -85,8 +96,13 @@ include __DIR__ . '/includes/header.php';
                                     <i class="bi bi-credit-card text-gold me-1"></i><strong>Total Paid &amp; Status:</strong><br>
                                     <div class="d-flex align-items-center gap-2 flex-wrap mt-1">
                                         <span class="text-gold-light fw-bold fs-6 num-font"><?= format_currency($booking['grand_total']) ?></span>
-                                        <span class="badge <?= $isDemoMode ? 'bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50' : 'bg-success bg-opacity-25 text-success border border-success border-opacity-25' ?> fs-xs">
-                                            <?= strtoupper(htmlspecialchars($booking['payment_status'] ?? 'paid')) ?><?= $isDemoMode ? ' (DEMO ONLY)' : ' (VERIFIED)' ?>
+                                        <?php
+                                            $confPaySt = (string)($booking['payment_status'] ?? 'paid');
+                                            $confPayBadge = $confPaySt === 'refund_pending' ? 'bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50' : ($isDemoMode ? 'bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50' : 'bg-success bg-opacity-25 text-success border border-success border-opacity-25');
+                                            $confPayText = $confPaySt === 'refund_pending' ? 'REFUND PENDING' : ($confPaySt === 'refunded' ? 'REFUNDED (CONFIRMED)' : strtoupper($confPaySt) . ($isDemoMode ? ' (DEMO ONLY)' : ' (VERIFIED)'));
+                                        ?>
+                                        <span class="badge <?= htmlspecialchars($confPayBadge) ?> fs-xs">
+                                            <?= htmlspecialchars($confPayText) ?>
                                         </span>
                                     </div>
                                     <div class="fs-xs text-secondary font-monospace mt-1">

@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/includes/auth-check.php';
+require_admin_role(['superadmin', 'admin']);
 
 $adminTitle = 'User Management';
 $pdo = getDBConnection();
@@ -12,13 +13,16 @@ $action = $_POST['action'] ?? '';
 
 // Toggle User Status (Active / Banned)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'toggle_status') {
+    require_admin_role(['superadmin', 'admin']);
     $token = $_POST['csrf_token'] ?? '';
     if (verify_csrf($token)) {
         $userId = (int)($_POST['id'] ?? 0);
-        $newStatus = ($_POST['status'] === 'active') ? 'banned' : 'active';
-        $stmt = $pdo->prepare("UPDATE users SET status = ? WHERE id = ?");
-        $stmt->execute([$newStatus, $userId]);
-        set_flash('success', "User status updated to {$newStatus}.");
+        $newStatus = (($_POST['status'] ?? '') === 'active') ? 'banned' : 'active';
+        if ($userId > 0) {
+            $stmt = $pdo->prepare("UPDATE users SET status = ? WHERE id = ?");
+            $stmt->execute([$newStatus, $userId]);
+            set_flash('success', "User status updated to {$newStatus}.");
+        }
     }
     redirect(base_url('admin/users.php'));
 }

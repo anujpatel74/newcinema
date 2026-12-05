@@ -12,7 +12,7 @@ $pdo = getDBConnection();
 
 $stmt = $pdo->prepare("
     SELECT t.*, c.name AS city_name, c.state AS city_state,
-           (SELECT COUNT(*) FROM screens sc WHERE sc.theatre_id = t.id) AS total_screens
+           (SELECT COUNT(*) FROM screens sc WHERE sc.theatre_id = t.id AND sc.is_active = 1) AS total_screens
     FROM theatres t
     JOIN cities c ON t.city_id = c.id
     WHERE t.city_id = ? AND t.is_active = 1
@@ -39,8 +39,13 @@ include __DIR__ . '/includes/header.php';
                     <i class="bi bi-geo-alt-fill text-gold me-1"></i><?= htmlspecialchars($activeCity['name']) ?> (Change City)
                 </button>
                 <ul class="dropdown-menu dropdown-menu-city dropdown-menu-end shadow">
-                    <?php foreach (get_all_cities() as $c): ?>
-                        <li><a class="dropdown-item" href="?city=<?= (int)$c['id'] ?>"><?= htmlspecialchars($c['name']) ?></a></li>
+                    <?php
+                    $tCityParams = $_GET;
+                    foreach (get_all_cities() as $c):
+                        $tCityParams['city'] = (int)$c['id'];
+                        $tCityHref = '?' . htmlspecialchars(http_build_query($tCityParams), ENT_QUOTES, 'UTF-8');
+                    ?>
+                        <li><a class="dropdown-item" href="<?= $tCityHref ?>"><?= htmlspecialchars($c['name']) ?></a></li>
                     <?php endforeach; ?>
                 </ul>
             </div>
@@ -54,22 +59,41 @@ include __DIR__ . '/includes/header.php';
             <p class="text-secondary small mb-3">Please select another city from the location selector above.</p>
         </div>
     <?php else: ?>
+        <?php
+        // Batch load all upcoming shows for listed theatres in a single query (eliminates N+1 loop)
+        $showsByTheatre = [];
+        $theatreIds = array_values(array_unique(array_map(fn($t) => (int)$t['id'], $theatres)));
+        if (!empty($theatreIds)) {
+            $tPh = implode(',', array_fill(0, count($theatreIds), '?'));
+            $batchStmt = $pdo->prepare("
+                SELECT s.id, s.theatre_id, s.show_date, s.show_time, s.regular_price, sc.screen_name, sc.screen_type,
+                       m.id AS movie_id, m.title AS movie_title, m.poster_url, m.certificate
+                FROM shows s
+                JOIN screens sc ON s.screen_id = sc.id
+                JOIN movies m ON s.movie_id = m.id
+                WHERE s.theatre_id IN ($tPh)
+                  AND sc.is_active = 1
+                  AND m.status IN ('now_showing', 'coming_soon')
+                  AND s.show_date >= CURDATE()
+                  AND s.status = 'active'
+                  AND CONCAT(s.show_date, ' ', s.show_time) >= NOW()
+                ORDER BY s.show_date ASC, s.show_time ASC
+            ");
+            $batchStmt->execute($theatreIds);
+            foreach ($batchStmt->fetchAll() as $shRow) {
+                $tid = (int)$shRow['theatre_id'];
+                if (!isset($showsByTheatre[$tid])) {
+                    $showsByTheatre[$tid] = [];
+                }
+                if (count($showsByTheatre[$tid]) < 8) {
+                    $showsByTheatre[$tid][] = $shRow;
+                }
+            }
+        }
+        ?>
         <div class="row g-4">
             <?php foreach ($theatres as $theatre): ?>
-                <?php
-                $showStmt = $pdo->prepare("
-                    SELECT s.id, s.show_date, s.show_time, s.regular_price, sc.screen_name, sc.screen_type,
-                           m.id AS movie_id, m.title AS movie_title, m.poster_url, m.certificate
-                    FROM shows s
-                    JOIN screens sc ON s.screen_id = sc.id
-                    JOIN movies m ON s.movie_id = m.id
-                    WHERE s.theatre_id = ? AND s.show_date >= CURDATE() AND s.status = 'active'
-                    ORDER BY s.show_date ASC, s.show_time ASC
-                    LIMIT 8
-                ");
-                $showStmt->execute([$theatre['id']]);
-                $runningShows = $showStmt->fetchAll();
-                ?>
+                <?php $runningShows = $showsByTheatre[(int)$theatre['id']] ?? []; ?>
                 <div class="col-12">
                     <div class="theatre-show-card">
                         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-start gap-3 pb-3 mb-3 border-bottom border-secondary border-opacity-25">

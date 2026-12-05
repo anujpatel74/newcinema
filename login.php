@@ -46,12 +46,14 @@ include __DIR__ . '/includes/header.php';
                     </button>
                 </form>
 
+                <?php if (!defined('APP_IS_PRODUCTION') || !APP_IS_PRODUCTION): ?>
                 <div class="p-3 rounded-2 text-center mb-4 bg-surface border border-secondary border-opacity-25">
-                    <span class="text-secondary fs-xs d-block mb-2">Quick Demo Customer Access:</span>
+                    <span class="text-secondary fs-xs d-block mb-2">Quick Demo Customer Access (Localhost Only):</span>
                     <button type="button" class="btn btn-sm btn-outline-gold px-3 fs-xs" onclick="document.getElementById('loginEmail').value='john@example.com'; document.getElementById('loginPassword').value='User@123';">
                         <i class="bi bi-person-fill text-gold me-1"></i>Fill Demo User (john@example.com)
                     </button>
                 </div>
+                <?php endif; ?>
 
                 <div class="text-center">
                     <p class="text-secondary small mb-0">

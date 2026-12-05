@@ -39,12 +39,12 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             if (videoUrl && trailerIframe) {
-                let embedUrl = videoUrl;
-                const ytMatch = videoUrl.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/))([A-Za-z0-9_-]{11})/);
+                const ytMatch = videoUrl.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/))([A-Za-z0-9_-]{11})/);
                 if (ytMatch && ytMatch[1]) {
-                    embedUrl = `https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1&rel=0`;
+                    trailerIframe.src = `https://www.youtube.com/embed/${ytMatch[1]}?autoplay=1&rel=0`;
+                } else {
+                    trailerIframe.src = '';
                 }
-                trailerIframe.src = embedUrl;
             }
         });
 
@@ -92,6 +92,33 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }, 6000);
     });
+
+    // 7. Homepage genre quick-filter pills
+    const homeFilterBtns = document.querySelectorAll('.home-filter-btn');
+    const homeItems = document.querySelectorAll('.home-movie-item');
+    const homeEmptyState = document.getElementById('homeFilterEmpty');
+    if (homeFilterBtns.length && homeItems.length) {
+        homeFilterBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                homeFilterBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+
+                const target = (btn.getAttribute('data-home-filter') || 'all').toLowerCase();
+                let visibleCount = 0;
+
+                homeItems.forEach(item => {
+                    const genre = (item.getAttribute('data-genre') || '').toLowerCase();
+                    const matches = (target === 'all' || genre.includes(target));
+                    item.style.display = matches ? '' : 'none';
+                    if (matches) visibleCount++;
+                });
+
+                if (homeEmptyState) {
+                    homeEmptyState.classList.toggle('d-none', visibleCount > 0);
+                }
+            });
+        });
+    }
 });
 
 window.showCinemaToast = function (message, type = 'gold') {
@@ -107,7 +134,16 @@ window.showCinemaToast = function (message, type = 'gold') {
 
     const toast = document.createElement('div');
     toast.className = 'cinema-toast';
-    toast.innerHTML = `<i class="bi ${iconMap[type] || iconMap.gold} fs-5"></i><span class="flex-grow-1">${message}</span>`;
+
+    const icon = document.createElement('i');
+    icon.className = `bi ${iconMap[type] || iconMap.gold} fs-5`;
+
+    const textSpan = document.createElement('span');
+    textSpan.className = 'flex-grow-1';
+    textSpan.textContent = String(message ?? '');
+
+    toast.appendChild(icon);
+    toast.appendChild(textSpan);
     container.appendChild(toast);
 
     setTimeout(() => {

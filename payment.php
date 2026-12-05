@@ -7,6 +7,7 @@
 
 require_once __DIR__ . '/includes/auth-check.php';
 require_once __DIR__ . '/config/razorpay.php';
+require_once __DIR__ . '/includes/qr-generator.php';
 
 $checkout = $_SESSION['checkout_data'] ?? null;
 if (!$checkout || empty($checkout['seats']) || empty($checkout['booking_reference'])) {
@@ -26,27 +27,53 @@ $pageTitle = 'Checkout - ' . $checkout['movie_title'];
 $user = current_user();
 
 $orderId = (string)($checkout['razorpay_order_id'] ?? '');
-$isFallbackTestOrder = str_starts_with($orderId, 'order_test_');
+$razorpayConfigured = razorpay_is_configured();
+$razorpayReady = $razorpayConfigured && $orderId !== '';
+$isFallbackTestOrder = $razorpayReady && str_starts_with($orderId, 'order_test_');
+$demoEnabled = are_demo_payments_enabled();
+$defaultTab = ($demoEnabled && !$razorpayReady) ? 'upi' : 'razorpay';
 
-// UPI intent QR payload tied to the booking reference and INR total
+// UPI intent QR payload tied to the booking reference and INR total (rendered offline locally)
 $upiAmount = number_format((float)$checkout['grand_total'], 2, '.', '');
 $upiVpa = 'cinemanetwork@icici';
 $upiName = 'CINEMA BOOKING';
 $upiRef = $checkout['booking_reference'];
 $upiIntent = "upi://pay?pa={$upiVpa}&pn=" . urlencode($upiName) . "&am={$upiAmount}&tr={$upiRef}&cu=INR&tn=" . urlencode("Tickets {$upiRef}");
-$upiQrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=" . urlencode($upiIntent);
+$upiQrUrl = generate_qr_data_uri($upiIntent, 180);
+
+$checkoutJsConfig = [
+    'csrfToken'           => csrf_token(),
+    'bookingRef'          => (string)$checkout['booking_reference'],
+    'timeRemaining'       => (int)$timeRemaining,
+    'seatsRedirectUrl'    => base_url('seats.php?show_id=' . (int)$checkout['show_id']),
+    'paymentProcessUrl'   => base_url('backend/payment-process.php'),
+    'razorpayVerifyUrl'   => base_url('backend/razorpay-verify.php'),
+    'razorpayReady'       => (bool)$razorpayReady,
+    'razorpayKeyId'       => (string)($checkout['razorpay_key_id'] ?? ''),
+    'amountPaise'         => (int)$checkout['amount_paise'],
+    'description'         => (string)($checkout['movie_title'] . ' (' . $checkout['theatre_name'] . ')'),
+    'imageUrl'            => asset_url('images/cinema-favicon.png'),
+    'orderId'             => $orderId,
+    'isFallbackTestOrder' => (bool)$isFallbackTestOrder,
+    'isLive'              => razorpay_is_live(),
+    'prefillName'         => (string)($user['full_name'] ?? 'Cinema Guest'),
+    'prefillEmail'        => (string)($user['email'] ?? 'guest@example.com'),
+];
+
+$extraJs = '<script src="https://checkout.razorpay.com/v1/checkout.js"></script>'
+         . '<script src="' . asset_url('js/payment.js') . '"></script>';
 
 include __DIR__ . '/includes/header.php';
 ?>
 
-<div class="container mb-5">
+<div class="container mb-5" id="paymentCheckoutApp" data-config="<?= htmlspecialchars(json_encode($checkoutJsConfig, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, 'UTF-8') ?>">
     <div class="page-header-wrap text-center mb-4">
         <div class="d-inline-flex align-items-center gap-2 mb-2 flex-wrap justify-content-center">
             <span class="badge-gold-soft px-3 py-1 fs-xs text-uppercase letter-spacing">Step 3 of 4</span>
-            <span class="badge-dark-clean px-3 py-1 fs-xs"><i class="bi bi-shield-check text-gold me-1"></i><?= razorpay_is_live() ? 'Razorpay Live Gateway' : 'Razorpay Test Mode' ?> &bull; Simulated Tabs: DEMO ONLY</span>
+            <span class="badge-dark-clean px-3 py-1 fs-xs"><i class="bi bi-shield-check text-gold me-1"></i><?= razorpay_is_live() ? 'Razorpay Live Gateway' : 'Razorpay Test Mode' ?><?= $demoEnabled ? ' &bull; Simulated Tabs: DEMO ONLY' : '' ?></span>
         </div>
         <h1 class="page-title">Checkout &amp; Payment</h1>
-        <p class="page-subtitle">Complete payment via Razorpay (UPI, Cards &amp; NetBanking) or use clearly marked DEMO ONLY academic flows</p>
+        <p class="page-subtitle"><?= $demoEnabled ? 'Complete payment via Razorpay (UPI, Cards &amp; NetBanking) or use clearly marked DEMO ONLY academic flows' : 'Complete payment securely via Razorpay (UPI, Cards, NetBanking &amp; Wallets)' ?></p>
     </div>
 
     <div class="row g-4 justify-content-center">
@@ -110,27 +137,30 @@ include __DIR__ . '/includes/header.php';
 
                 <!-- Dual-Mode Explanation Note -->
                 <div class="row g-2 mb-3">
-                    <div class="col-md-6">
+                    <div class="<?= $demoEnabled ? 'col-md-6' : 'col-12' ?>">
                         <div class="p-2 px-3 rounded-2 bg-surface border border-gold fs-xs text-secondary h-100">
                             <div class="text-gold-light fw-bold mb-1"><i class="bi bi-shield-lock me-1"></i>Razorpay <?= razorpay_is_live() ? 'Live' : 'Test' ?> Mode</div>
                             <span>Supports real UPI, Cards &amp; NetBanking modals. Bookings confirm only after server HMAC-SHA256 verification.</span>
                         </div>
                     </div>
+                    <?php if ($demoEnabled): ?>
                     <div class="col-md-6">
                         <div class="p-2 px-3 rounded-2 bg-surface border border-warning border-opacity-50 fs-xs text-secondary h-100">
                             <div class="text-warning fw-bold mb-1"><i class="bi bi-exclamation-diamond me-1"></i>Simulated Channels (DEMO ONLY)</div>
                             <span>Offline classroom demonstration flows tagged <code>DEMO-*</code>. No real money or bank gateway debit occurs.</span>
                         </div>
                     </div>
+                    <?php endif; ?>
                 </div>
 
                 <!-- Payment Channel Tabs -->
                 <div class="mb-3">
                     <div class="indian-pay-nav" role="tablist">
-                        <button type="button" class="indian-pay-tab active" data-tab-target="tab-razorpay">
+                        <button type="button" class="indian-pay-tab<?= $defaultTab === 'razorpay' ? ' active' : '' ?>" data-tab-target="tab-razorpay">
                             <i class="bi bi-shield-check text-gold"></i> Razorpay <?= razorpay_is_live() ? 'API' : 'Test Mode' ?>
                         </button>
-                        <button type="button" class="indian-pay-tab" data-tab-target="tab-upi">
+                        <?php if ($demoEnabled): ?>
+                        <button type="button" class="indian-pay-tab<?= $defaultTab === 'upi' ? ' active' : '' ?>" data-tab-target="tab-upi">
                             <i class="bi bi-qr-code text-warning"></i> UPI <span class="badge bg-warning bg-opacity-25 text-warning ms-1" style="font-size: 0.6rem;">DEMO ONLY</span>
                         </button>
                         <button type="button" class="indian-pay-tab" data-tab-target="tab-cards">
@@ -139,11 +169,13 @@ include __DIR__ . '/includes/header.php';
                         <button type="button" class="indian-pay-tab" data-tab-target="tab-netbanking">
                             <i class="bi bi-bank text-warning"></i> NetBanking <span class="badge bg-warning bg-opacity-25 text-warning ms-1" style="font-size: 0.6rem;">DEMO ONLY</span>
                         </button>
+                        <?php endif; ?>
                     </div>
                 </div>
 
+                <?php if ($demoEnabled): ?>
                 <!-- TAB 1: ACADEMIC DEMO - UPI & DYNAMIC QR -->
-                <div class="pay-tab-content d-none" id="tab-upi">
+                <div class="pay-tab-content<?= $defaultTab === 'upi' ? '' : ' d-none' ?>" id="tab-upi">
                     <div class="upi-qr-card border border-warning border-opacity-25">
                         <div class="row g-4 align-items-center">
                             <div class="col-md-5 text-center">
@@ -172,9 +204,9 @@ include __DIR__ . '/includes/header.php';
                                     </div>
                                     <div class="d-flex flex-wrap gap-1 align-items-center">
                                         <span class="text-secondary fs-xs me-1">Handles:</span>
-                                        <button type="button" class="btn btn-sm btn-outline-gold py-0 px-2 fs-xs" onclick="setUpiHandle('@okhdfcbank')">@okhdfcbank</button>
-                                        <button type="button" class="btn btn-sm btn-outline-gold py-0 px-2 fs-xs" onclick="setUpiHandle('@ybl')">@ybl</button>
-                                        <button type="button" class="btn btn-sm btn-outline-gold py-0 px-2 fs-xs" onclick="setUpiHandle('@paytm')">@paytm</button>
+                                        <button type="button" class="btn btn-sm btn-outline-gold py-0 px-2 fs-xs" data-upi-handle="@okhdfcbank">@okhdfcbank</button>
+                                        <button type="button" class="btn btn-sm btn-outline-gold py-0 px-2 fs-xs" data-upi-handle="@ybl">@ybl</button>
+                                        <button type="button" class="btn btn-sm btn-outline-gold py-0 px-2 fs-xs" data-upi-handle="@paytm">@paytm</button>
                                     </div>
                                 </form>
 
@@ -291,9 +323,10 @@ include __DIR__ . '/includes/header.php';
                         </button>
                     </div>
                 </div>
+                <?php endif; ?>
 
                 <!-- TAB 4: RAZORPAY GATEWAY VERIFICATION (UPI, CARDS, NETBANKING) -->
-                <div class="pay-tab-content" id="tab-razorpay">
+                <div class="pay-tab-content<?= $defaultTab === 'razorpay' ? '' : ' d-none' ?>" id="tab-razorpay">
                     <div class="pay-channel-panel border border-gold">
                         <div class="d-flex justify-content-between align-items-center mb-2 gap-2 flex-wrap">
                             <h5 class="text-white fw-bold m-0">Razorpay Checkout Gateway</h5>
@@ -330,23 +363,28 @@ include __DIR__ . '/includes/header.php';
                             </div>
                         </div>
 
-                        <?php if ($isFallbackTestOrder): ?>
+                        <?php if (!$razorpayConfigured): ?>
+                            <div class="alert alert-warning border border-warning border-opacity-50 fs-xs mb-3">
+                                <i class="bi bi-info-circle-fill me-1"></i>
+                                <strong>Razorpay Gateway Not Configured:</strong> Server environment variables <code>RAZORPAY_KEY_ID</code> and <code>RAZORPAY_KEY_SECRET</code> are not set. Add Razorpay Test/Live credentials in <code>.env</code> (or Railway variables) to enable Razorpay Checkout<?= $demoEnabled ? ', or use the <strong>DEMO ONLY</strong> tabs above for classroom demonstrations' : ', or set <code>ALLOW_DEMO_PAYMENT=true</code> to enable Classroom Demo Mode' ?>.
+                            </div>
+                        <?php elseif ($isFallbackTestOrder): ?>
                             <div class="alert alert-warning border border-warning border-opacity-50 fs-xs mb-3">
                                 <i class="bi bi-exclamation-triangle-fill me-1"></i>
-                                <strong>Offline Test Fallback Active:</strong> Server generated unsigned fallback ID <code><?= htmlspecialchars($orderId) ?></code> because live Razorpay Orders API keys could not be reached. Add valid Razorpay Test API keys in <code>.env</code> for full signed Razorpay Test Mode verification, or use the <strong>DEMO ONLY</strong> tabs above for offline classroom demos. This gateway never fakes payment success.
+                                <strong>Offline Test Fallback Active:</strong> Server generated unsigned fallback ID <code><?= htmlspecialchars($orderId) ?></code> because live Razorpay Orders API keys could not be reached. Add valid Razorpay Test API keys in <code>.env</code> for full signed Razorpay Test Mode verification<?= $demoEnabled ? ', or use the <strong>DEMO ONLY</strong> tabs above for offline classroom demos' : '' ?>. This gateway never fakes payment success.
                             </div>
                         <?php endif; ?>
 
                         <div class="p-3 rounded-2 text-start mb-3 bg-card-surface border border-secondary border-opacity-25">
-                            <div class="text-secondary fs-xs mb-1"><strong>Gateway Environment:</strong> <span class="text-gold-light fw-semibold"><?= razorpay_is_live() ? 'Production Live' : 'Razorpay Test Mode' ?></span></div>
-                            <div class="text-secondary fs-xs mb-1"><strong>Gateway Order Ref:</strong> <span class="font-monospace text-gold-light"><?= htmlspecialchars($orderId) ?></span></div>
+                            <div class="text-secondary fs-xs mb-1"><strong>Gateway Environment:</strong> <span class="text-gold-light fw-semibold"><?= !$razorpayConfigured ? 'Not Configured (Fail-Closed)' : (razorpay_is_live() ? 'Production Live' : 'Razorpay Test Mode') ?></span></div>
+                            <div class="text-secondary fs-xs mb-1"><strong>Gateway Order Ref:</strong> <span class="font-monospace text-gold-light"><?= $orderId !== '' ? htmlspecialchars($orderId) : 'Unavailable' ?></span></div>
                             <div class="text-secondary fs-xs mb-1"><strong>Amount (Paise):</strong> <span class="text-white num-font"><?= (int)$checkout['amount_paise'] ?> (<?= format_currency($checkout['grand_total']) ?>)</span></div>
                             <div class="text-secondary fs-xs"><strong>Trust Policy:</strong> <span class="text-success fw-semibold">Booking marked PAID only after HMAC-SHA256 verification</span></div>
                         </div>
 
-                        <button type="button" id="btnRazorpayPay" class="btn-razorpay">
+                        <button type="button" id="btnRazorpayPay" class="btn-razorpay" <?= $razorpayReady ? '' : 'disabled aria-disabled="true"' ?>>
                             <i class="bi bi-lock-fill"></i>
-                            <span id="btnRzpText">Pay Securely via Razorpay <?= razorpay_is_live() ? '' : '(Test Mode)' ?></span>
+                            <span id="btnRzpText"><?= $razorpayReady ? ('Pay Securely via Razorpay ' . (razorpay_is_live() ? '' : '(Test Mode)')) : 'Razorpay Credentials Required' ?></span>
                         </button>
                     </div>
                 </div>
@@ -445,7 +483,7 @@ include __DIR__ . '/includes/header.php';
                 </div>
 
                 <div class="mb-3 text-center">
-                    <button type="button" class="btn btn-sm btn-outline-gold fs-xs" onclick="document.getElementById('bankOtpInput').value='123456';">
+                    <button type="button" class="btn btn-sm btn-outline-gold fs-xs" id="btnAutofillDemoOtp">
                         <i class="bi bi-key-fill text-gold me-1"></i>Autofill Demo OTP (123456)
                     </button>
                 </div>
@@ -459,361 +497,5 @@ include __DIR__ . '/includes/header.php';
         </div>
     </div>
 </div>
-
-<!-- Official Razorpay Checkout SDK -->
-<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
-
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-    const alertArea = document.getElementById('paymentAlertArea');
-    const timerDisplay = document.getElementById('timerDisplay');
-    const summaryTimerDisplay = document.getElementById('summaryTimerDisplay');
-    const csrfToken = '<?= csrf_token() ?>';
-    const bookingRef = '<?= htmlspecialchars($checkout['booking_reference']) ?>';
-
-    let secondsLeft = <?= (int)$timeRemaining ?>;
-    let isSubmitting = false;
-
-    const timerInterval = setInterval(function () {
-        secondsLeft--;
-        if (secondsLeft <= 0) {
-            clearInterval(timerInterval);
-            if (timerDisplay) timerDisplay.textContent = '00:00';
-            if (summaryTimerDisplay) summaryTimerDisplay.textContent = '00:00';
-            showAlert('danger', 'Your 10-minute seat reservation has expired. Redirecting to seat selection...');
-            setTimeout(function () {
-                window.location.href = '<?= base_url("seats.php?show_id=" . (int)$checkout['show_id']) ?>';
-            }, 2500);
-            return;
-        }
-        const mins = Math.floor(secondsLeft / 60);
-        const secs = secondsLeft % 60;
-        const formatted = (mins < 10 ? '0' : '') + mins + ':' + (secs < 10 ? '0' : '') + secs;
-        if (timerDisplay) timerDisplay.textContent = formatted;
-        if (summaryTimerDisplay) summaryTimerDisplay.textContent = formatted;
-    }, 1000);
-
-    function showAlert(type, message) {
-        alertArea.innerHTML = `
-            <div class="alert alert-${type} alert-dismissible fade show cinematic-alert mb-3" role="alert">
-                <i class="bi ${type === 'danger' ? 'bi-exclamation-triangle-fill' : (type === 'success' ? 'bi-check-circle-fill' : 'bi-info-circle-fill')} me-2"></i>
-                ${message}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-        `;
-    }
-
-    // Channel tabs switcher
-    const tabs = document.querySelectorAll('.indian-pay-tab');
-    const contents = document.querySelectorAll('.pay-tab-content');
-    tabs.forEach(tab => {
-        tab.addEventListener('click', function () {
-            tabs.forEach(t => t.classList.remove('active'));
-            contents.forEach(c => c.classList.add('d-none'));
-            this.classList.add('active');
-            const target = document.getElementById(this.getAttribute('data-tab-target'));
-            if (target) target.classList.remove('d-none');
-        });
-    });
-
-    window.setUpiHandle = function (handle) {
-        const inp = document.getElementById('upiVpaInput');
-        if (!inp) return;
-        const current = (inp.value || 'student').split('@')[0];
-        inp.value = current + handle;
-        inp.focus();
-    };
-
-    // Universal Demo Payment Dispatcher (routes strictly to backend/payment-process.php)
-    function submitDemoPayment(payload, triggerBtn, originalHtml, inlineErrorBox = null) {
-        if (secondsLeft <= 0 || isSubmitting) return;
-        isSubmitting = true;
-
-        if (triggerBtn) {
-            triggerBtn.disabled = true;
-            triggerBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processing Demo Transaction...';
-        }
-
-        const formData = new FormData();
-        formData.append('csrf_token', csrfToken);
-        formData.append('is_ajax', '1');
-        for (const key in payload) {
-            formData.append(key, payload[key]);
-        }
-
-        fetch('<?= base_url('backend/payment-process.php') ?>', {
-            method: 'POST',
-            body: formData
-        })
-        .then(res => res.json())
-        .then(data => {
-            if (data.success && data.redirect) {
-                showAlert('success', data.message || 'Demo booking confirmed! Generating pass...');
-                window.location.href = data.redirect;
-            } else {
-                isSubmitting = false;
-                if (triggerBtn) {
-                    triggerBtn.disabled = false;
-                    triggerBtn.innerHTML = originalHtml;
-                }
-                const errText = data.message || 'Demo validation failed.';
-                if (inlineErrorBox) {
-                    inlineErrorBox.textContent = errText;
-                    inlineErrorBox.classList.remove('d-none');
-                } else {
-                    showAlert('danger', errText);
-                }
-                if (data.redirect) {
-                    setTimeout(() => { window.location.href = data.redirect; }, 2200);
-                }
-            }
-        })
-        .catch(() => {
-            isSubmitting = false;
-            if (triggerBtn) {
-                triggerBtn.disabled = false;
-                triggerBtn.innerHTML = originalHtml;
-            }
-            showAlert('danger', 'Network error while communicating with backend.');
-        });
-    }
-
-    // 1. UPI Demo Form & QR Simulation
-    const upiDemoForm = document.getElementById('upiDemoForm');
-    const btnDemoUpiVpa = document.getElementById('btnDemoUpiVpa');
-    if (upiDemoForm) {
-        upiDemoForm.addEventListener('submit', function (e) {
-            e.preventDefault();
-            const upiId = (document.getElementById('upiVpaInput')?.value || '').trim();
-            if (!/^[a-zA-Z0-9.\-_]{2,64}@[a-zA-Z0-9]{2,32}$/.test(upiId)) {
-                showAlert('warning', 'Please enter a valid UPI ID format (e.g. student@okhdfcbank).');
-                return;
-            }
-            submitDemoPayment({ payment_method: 'upi', upi_provider: 'Direct UPI VPA', upi_id: upiId }, btnDemoUpiVpa, 'Pay (DEMO ONLY)');
-        });
-    }
-
-    const btnSimulateQrDemo = document.getElementById('btnSimulateQrDemo');
-    if (btnSimulateQrDemo) {
-        btnSimulateQrDemo.addEventListener('click', function () {
-            submitDemoPayment(
-                { payment_method: 'upi', upi_provider: 'Dynamic QR Scan', upi_id: 'cinemanetwork@icici' },
-                btnSimulateQrDemo,
-                '<i class="bi bi-qr-code-scan text-gold me-1"></i> Simulate QR Scan &amp; Pay <?= format_currency($checkout['grand_total']) ?> (DEMO ONLY)'
-            );
-        });
-    }
-
-    // 2. Card Demo Live Preview + Validation + OTP Modal
-    const cardInput = document.getElementById('inputCardNumber');
-    const cardHolderInput = document.getElementById('inputCardName');
-    const cardExpiryInput = document.getElementById('inputCardExpiry');
-    const cardDisplay = document.getElementById('displayCardNumber');
-    const holderDisplay = document.getElementById('displayCardHolder');
-    const expiryDisplay = document.getElementById('displayCardExpiry');
-    const networkBadge = document.getElementById('cardNetworkBadge');
-
-    if (cardInput) {
-        cardInput.addEventListener('input', (e) => {
-            const digits = e.target.value.replace(/\D/g, '').substring(0, 16);
-            const formatted = digits.match(/.{1,4}/g)?.join(' ') || digits;
-            e.target.value = formatted;
-            if (cardDisplay) cardDisplay.textContent = formatted || '•••• •••• •••• ••••';
-            if (networkBadge) {
-                if (digits.startsWith('4')) networkBadge.textContent = 'Visa';
-                else if (digits.startsWith('5')) networkBadge.textContent = 'Mastercard';
-                else networkBadge.textContent = 'RuPay';
-            }
-        });
-    }
-
-    if (cardHolderInput && holderDisplay) {
-        cardHolderInput.addEventListener('input', (e) => {
-            holderDisplay.textContent = e.target.value.toUpperCase() || 'MOVIE GUEST';
-        });
-    }
-
-    if (cardExpiryInput && expiryDisplay) {
-        cardExpiryInput.addEventListener('input', (e) => {
-            const v = e.target.value.replace(/\D/g, '').substring(0, 4);
-            e.target.value = v.length >= 2 ? v.substring(0, 2) + '/' + v.substring(2) : v;
-            expiryDisplay.textContent = e.target.value || 'MM/YY';
-        });
-    }
-
-    document.getElementById('btnAutofillRuPay')?.addEventListener('click', () => {
-        cardInput.value = '6071 8923 4512 9012';
-        cardDisplay.textContent = '6071 8923 4512 9012';
-        networkBadge.textContent = 'RuPay';
-        cardExpiryInput.value = '12/28';
-        expiryDisplay.textContent = '12/28';
-        document.getElementById('inputCardCvv').value = '123';
-    });
-
-    const bankOtpModalEl = document.getElementById('bankOtpModal');
-    const bankOtpModal = bankOtpModalEl ? new bootstrap.Modal(bankOtpModalEl) : null;
-
-    document.getElementById('cardDemoForm')?.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const digits = (cardInput?.value || '').replace(/\D/g, '');
-        const expVal = (cardExpiryInput?.value || '').trim();
-        const cvvVal = (document.getElementById('inputCardCvv')?.value || '').trim();
-
-        if (digits.length < 13 || digits.length > 19) {
-            showAlert('warning', 'Please enter a valid 13–19 digit card number.');
-            return;
-        }
-        if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(expVal)) {
-            showAlert('warning', 'Please enter a valid expiry date in MM/YY format.');
-            return;
-        }
-        if (!/^\d{3,4}$/.test(cvvVal)) {
-            showAlert('warning', 'Please enter a valid 3 or 4 digit demo CVV.');
-            return;
-        }
-
-        const last4 = digits.slice(-4);
-        document.getElementById('otpCardDigits').textContent = last4;
-        document.getElementById('otpModalCardDisplay').textContent = (networkBadge?.textContent || 'RuPay') + ' Card (•••• ' + last4 + ')';
-        document.getElementById('otpErrorAlert')?.classList.add('d-none');
-        if (bankOtpModal) bankOtpModal.show();
-    });
-
-    const btnSubmitBankOtp = document.getElementById('btnSubmitBankOtp');
-    btnSubmitBankOtp?.addEventListener('click', () => {
-        const otpErr = document.getElementById('otpErrorAlert');
-        const otpVal = (document.getElementById('bankOtpInput')?.value || '').trim();
-        otpErr?.classList.add('d-none');
-
-        if (!/^\d{6}$/.test(otpVal)) {
-            if (otpErr) {
-                otpErr.textContent = 'Enter a 6-digit Demo OTP (use 123456).';
-                otpErr.classList.remove('d-none');
-            }
-            return;
-        }
-
-        submitDemoPayment({
-            payment_method: 'card',
-            card_number: cardInput.value,
-            card_name: cardHolderInput.value,
-            otp: otpVal
-        }, btnSubmitBankOtp, '<i class="bi bi-check2-circle me-1"></i>Authorize Payment (DEMO ONLY)', otpErr);
-    });
-
-    // 3. NetBanking Demo
-    let selectedBankName = 'State Bank of India';
-    const bankBtns = document.querySelectorAll('.bank-btn');
-    const otherBanksSelect = document.getElementById('otherBanksSelect');
-    const selectedBankNameEl = document.getElementById('selectedBankName');
-
-    bankBtns.forEach(btn => {
-        btn.addEventListener('click', function () {
-            bankBtns.forEach(b => b.classList.remove('active'));
-            this.classList.add('active');
-            if (otherBanksSelect) otherBanksSelect.value = '';
-            selectedBankName = this.getAttribute('data-bank');
-            if (selectedBankNameEl) selectedBankNameEl.textContent = selectedBankName;
-        });
-    });
-
-    otherBanksSelect?.addEventListener('change', function () {
-        if (this.value) {
-            bankBtns.forEach(b => b.classList.remove('active'));
-            selectedBankName = this.value;
-            if (selectedBankNameEl) selectedBankNameEl.textContent = selectedBankName;
-        }
-    });
-
-    const btnDemoNetbanking = document.getElementById('btnDemoNetbanking');
-    btnDemoNetbanking?.addEventListener('click', () => {
-        submitDemoPayment(
-            { payment_method: 'netbanking', bank_name: selectedBankName },
-            btnDemoNetbanking,
-            '<i class="bi bi-box-arrow-up-right me-1"></i> Pay via ' + selectedBankName + ' (DEMO ONLY)'
-        );
-    });
-
-    // 4. Real Razorpay Checkout Verification (strict HMAC-SHA256)
-    const rzpBtn = document.getElementById('btnRazorpayPay');
-    const btnRzpText = document.getElementById('btnRzpText');
-
-    rzpBtn?.addEventListener('click', function () {
-        if (secondsLeft <= 0 || isSubmitting) return;
-        if (typeof window.Razorpay === 'undefined') {
-            showAlert('danger', 'Razorpay Checkout SDK could not load (internet connection required). Use the Demo Mode tabs for offline demonstration.');
-            return;
-        }
-
-        isSubmitting = true;
-        rzpBtn.disabled = true;
-        btnRzpText.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Launching Razorpay Gateway...';
-
-        const rzp = new Razorpay({
-            key: '<?= htmlspecialchars($checkout['razorpay_key_id']) ?>',
-            amount: <?= (int)$checkout['amount_paise'] ?>,
-            currency: 'INR',
-            name: 'CINEMA BOOKING',
-            description: '<?= addslashes($checkout['movie_title']) ?> (<?= addslashes($checkout['theatre_name']) ?>)',
-            image: '<?= asset_url('images/cinema-favicon.png') ?>',
-            <?php if (!$isFallbackTestOrder && !empty($orderId)): ?>
-            order_id: '<?= htmlspecialchars($orderId) ?>',
-            <?php endif; ?>
-            handler: function (response) {
-                showAlert('info', 'Verifying cryptographic Razorpay signature with server...');
-                const payload = new FormData();
-                payload.append('csrf_token', csrfToken);
-                payload.append('booking_reference', bookingRef);
-                payload.append('razorpay_payment_id', response.razorpay_payment_id || '');
-                payload.append('razorpay_order_id', response.razorpay_order_id || '<?= htmlspecialchars($orderId) ?>');
-                payload.append('razorpay_signature', response.razorpay_signature || '');
-
-                fetch('<?= base_url('backend/razorpay-verify.php') ?>', { method: 'POST', body: payload })
-                    .then(res => res.json())
-                    .then(data => {
-                        if (data.success && data.redirect) {
-                            window.location.href = data.redirect;
-                        } else {
-                            isSubmitting = false;
-                            rzpBtn.disabled = false;
-                            btnRzpText.textContent = 'Pay Securely via Razorpay <?= razorpay_is_live() ? '' : '(Test Mode)' ?>';
-                            showAlert('danger', data.message || 'Razorpay signature verification failed.');
-                        }
-                    })
-                    .catch(() => {
-                        isSubmitting = false;
-                        rzpBtn.disabled = false;
-                        btnRzpText.textContent = 'Pay Securely via Razorpay <?= razorpay_is_live() ? '' : '(Test Mode)' ?>';
-                        showAlert('danger', 'Network error while verifying Razorpay payment.');
-                    });
-            },
-            prefill: {
-                name: '<?= addslashes($user['full_name'] ?? 'Cinema Guest') ?>',
-                email: '<?= addslashes($user['email'] ?? 'guest@example.com') ?>',
-                contact: ''
-            },
-            notes: { booking_reference: bookingRef },
-            theme: { color: '#C69B45' },
-            modal: {
-                ondismiss: function () {
-                    isSubmitting = false;
-                    rzpBtn.disabled = false;
-                    btnRzpText.textContent = 'Open Razorpay Checkout Modal';
-                    showAlert('warning', 'Razorpay modal closed. Your seats remain locked until the timer expires.');
-                }
-            }
-        });
-
-        rzp.on('payment.failed', function (resp) {
-            isSubmitting = false;
-            rzpBtn.disabled = false;
-            btnRzpText.textContent = 'Retry Razorpay Checkout';
-            showAlert('danger', 'Gateway declined payment: ' + (resp?.error?.description || 'Transaction failed.'));
-        });
-
-        rzp.open();
-    });
-});
-</script>
 
 <?php include __DIR__ . '/includes/footer.php'; ?>

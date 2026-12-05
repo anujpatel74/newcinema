@@ -72,7 +72,8 @@ $currentAdmin = current_admin();
                     <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end shadow border-secondary">
                         <li class="px-3 py-2 border-bottom border-secondary border-opacity-25">
                             <strong class="d-block text-white"><?= htmlspecialchars($currentAdmin['full_name'] ?? 'Admin') ?></strong>
-                            <small class="text-secondary"><?= htmlspecialchars($currentAdmin['email'] ?? 'admin@cinemabooking.com') ?></small>
+                            <small class="text-secondary d-block"><?= htmlspecialchars($currentAdmin['email'] ?? 'admin@cinemabooking.com') ?></small>
+                            <span class="badge bg-dark border border-gold text-gold-light fs-xs mt-1 text-uppercase"><?= htmlspecialchars($currentAdmin['role'] ?? 'admin') ?></span>
                         </li>
                         <li>
                             <a class="dropdown-item py-2 text-light" href="<?= base_url('admin/profile.php') ?>">
@@ -80,9 +81,12 @@ $currentAdmin = current_admin();
                             </a>
                         </li>
                         <li>
-                            <a class="dropdown-item py-2 text-danger" href="<?= base_url('admin/logout.php') ?>">
-                                <i class="bi bi-box-arrow-right me-2"></i>Sign Out
-                            </a>
+                            <form action="<?= base_url('admin/logout.php') ?>" method="POST" class="m-0">
+                                <?= csrf_input() ?>
+                                <button type="submit" class="dropdown-item py-2 text-danger bg-transparent border-0 w-100 text-start">
+                                    <i class="bi bi-box-arrow-right me-2"></i>Sign Out
+                                </button>
+                            </form>
                         </li>
                     </ul>
                 </div>

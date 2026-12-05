@@ -27,15 +27,23 @@ switch ($action) {
             redirect(base_url('login.php'));
         }
 
+        $retryWait = check_login_rate_limit('user_login', $email);
+        if ($retryWait > 0) {
+            set_flash('danger', "Too many failed login attempts. Please wait {$retryWait} seconds before trying again.");
+            redirect(base_url('login.php'));
+        }
+
         $stmt = $pdo->prepare("SELECT * FROM users WHERE email = ? LIMIT 1");
         $stmt->execute([$email]);
         $user = $stmt->fetch();
 
         if ($user && password_verify($password, $user['password'])) {
-            if ($user['status'] === 'banned') {
+            if ($user['status'] !== 'active') {
                 set_flash('danger', 'Your account has been suspended. Please contact customer support.');
                 redirect(base_url('login.php'));
             }
+
+            clear_login_rate_limit('user_login', $email);
 
             // Regenerate session ID to prevent fixation attacks
             session_regenerate_id(true);
@@ -48,16 +56,28 @@ switch ($action) {
 
             set_flash('success', 'Welcome back, ' . htmlspecialchars($user['full_name']) . '!');
 
-            $redirectUrl = $_SESSION['redirect_after_login'] ?? base_url('index.php');
+            $redirectUrl = sanitize_redirect_url($_SESSION['redirect_after_login'] ?? '', base_url('index.php'));
             unset($_SESSION['redirect_after_login']);
             redirect($redirectUrl);
         } else {
-            set_flash('danger', 'Invalid email address or password.');
+            $lockRemaining = record_failed_login_attempt('user_login', $email);
+            if ($lockRemaining > 0) {
+                set_flash('danger', "Too many failed login attempts. Please wait {$lockRemaining} seconds before trying again.");
+            } else {
+                set_flash('danger', 'Invalid email address or password.');
+            }
             redirect(base_url('login.php'));
         }
         break;
 
     case 'register':
+        $regWait = check_login_rate_limit('user_register', 'ip', 10, 300);
+        if ($regWait > 0) {
+            set_flash('danger', "Too many registration attempts. Please wait {$regWait} seconds before retrying.");
+            redirect(base_url('register.php'));
+        }
+        record_failed_login_attempt('user_register', 'ip', 10, 300);
+
         $fullName = trim($_POST['full_name'] ?? '');
         $email = trim($_POST['email'] ?? '');
         $phone = trim($_POST['phone'] ?? '');
@@ -109,7 +129,7 @@ switch ($action) {
             $_SESSION['user_role'] = 'user';
 
             set_flash('success', 'Registration successful! Welcome to CINEMA BOOKING.');
-            $redirectUrl = $_SESSION['redirect_after_login'] ?? base_url('index.php');
+            $redirectUrl = sanitize_redirect_url($_SESSION['redirect_after_login'] ?? '', base_url('index.php'));
             unset($_SESSION['redirect_after_login']);
             redirect($redirectUrl);
         } else {
@@ -119,6 +139,9 @@ switch ($action) {
         break;
 
     case 'logout':
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            redirect(base_url('logout.php'));
+        }
         logout_user();
         set_flash('info', 'You have been signed out successfully.');
         redirect(base_url('index.php'));
@@ -160,6 +183,12 @@ switch ($action) {
             redirect(base_url('login.php'));
         }
         $userId = (int)$_SESSION['user_id'];
+        $pwWait = check_login_rate_limit('user_pass_change', (string)$userId, 5, 300);
+        if ($pwWait > 0) {
+            set_flash('danger', "Too many failed password attempts. Please wait {$pwWait} seconds.");
+            redirect(base_url('my-bookings.php?tab=settings'));
+        }
+
         $currentPass = $_POST['current_password'] ?? '';
         $newPass = $_POST['new_password'] ?? '';
         $confirmPass = $_POST['confirm_password'] ?? '';
@@ -169,9 +198,12 @@ switch ($action) {
         $userRow = $uStmt->fetch();
 
         if (!$userRow || !password_verify($currentPass, $userRow['password'])) {
+            record_failed_login_attempt('user_pass_change', (string)$userId, 5, 300);
             set_flash('danger', 'Your current password is incorrect.');
             redirect(base_url('my-bookings.php?tab=settings'));
         }
+
+        clear_login_rate_limit('user_pass_change', (string)$userId);
 
         if (strlen($newPass) < 6) {
             set_flash('danger', 'New password must be at least 6 characters long.');

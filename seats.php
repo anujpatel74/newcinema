@@ -14,6 +14,9 @@ if ($showId <= 0) {
 
 $pdo = getDBConnection();
 
+// Clean expired pending holds before rendering seat map
+release_expired_booking_holds($pdo);
+
 $stmt = $pdo->prepare("
     SELECT s.*, 
            m.id AS movie_id, m.title AS movie_title, m.poster_url, m.certificate, m.duration_mins, m.language,
@@ -23,7 +26,12 @@ $stmt = $pdo->prepare("
     JOIN movies m ON s.movie_id = m.id
     JOIN theatres t ON s.theatre_id = t.id
     JOIN screens sc ON s.screen_id = sc.id
-    WHERE s.id = ? AND s.status = 'active'
+    WHERE s.id = ?
+      AND s.status = 'active'
+      AND t.is_active = 1
+      AND sc.is_active = 1
+      AND m.status IN ('now_showing', 'coming_soon')
+      AND CONCAT(s.show_date, ' ', s.show_time) >= NOW()
     LIMIT 1
 ");
 $stmt->execute([$showId]);
@@ -68,7 +76,26 @@ $bookedStmt = $pdo->prepare("
       )
 ");
 $bookedStmt->execute([$showId]);
-$bookedSeatIds = $bookedStmt->fetchAll(PDO::FETCH_COLUMN);
+$bookedSeatIds = array_map('intval', $bookedStmt->fetchAll(PDO::FETCH_COLUMN));
+
+// Restore pending guest seat selection once user signs in and returns here
+$restoredSeatIds = [];
+$unavailableRestoredCount = 0;
+if (is_logged_in() && !empty($_SESSION['pending_seat_selection'])) {
+    $pendingSel = $_SESSION['pending_seat_selection'];
+    if ((int)($pendingSel['show_id'] ?? 0) === $showId && (time() - (int)($pendingSel['saved_at'] ?? 0)) <= 1800) {
+        foreach ((array)($pendingSel['seat_ids'] ?? []) as $candId) {
+            $candInt = (int)$candId;
+            if ($candInt <= 0) continue;
+            if (in_array($candInt, $bookedSeatIds, true)) {
+                $unavailableRestoredCount++;
+            } else {
+                $restoredSeatIds[] = $candInt;
+            }
+        }
+    }
+    unset($_SESSION['pending_seat_selection']);
+}
 
 $extraJs = '<script src="' . asset_url('js/seats.js') . '"></script>';
 
@@ -114,7 +141,19 @@ include __DIR__ . '/includes/header.php';
                  data-regular-price="<?= htmlspecialchars($show['regular_price']) ?>"
                  data-premium-price="<?= htmlspecialchars($show['premium_price']) ?>"
                  data-recliner-price="<?= htmlspecialchars($show['recliner_price']) ?>"
+                 data-restored-seat-ids="<?= htmlspecialchars(json_encode($restoredSeatIds), ENT_QUOTES, 'UTF-8') ?>"
                  data-fee="35.00">
+            <?php if (!empty($restoredSeatIds)): ?>
+                <div class="alert alert-success border border-success border-opacity-50 py-2 px-3 small mb-3">
+                    <i class="bi bi-check-circle-fill me-1"></i>
+                    Welcome back! Your previously selected <?= count($restoredSeatIds) ?> seat(s) were restored<?= $unavailableRestoredCount > 0 ? " ({$unavailableRestoredCount} seat became unavailable during sign-in)" : '' ?>.
+                </div>
+            <?php elseif ($unavailableRestoredCount > 0): ?>
+                <div class="alert alert-warning border border-warning border-opacity-50 py-2 px-3 small mb-3">
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                    Your previously selected seat(s) were booked while you were signing in. Please choose new seats.
+                </div>
+            <?php endif; ?>
 
                 <!-- Curved Luxury Gold Cinema Screen -->
                 <div class="cinema-screen-wrap">

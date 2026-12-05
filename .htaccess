@@ -7,8 +7,13 @@ Options -Indexes
 # 2. Set Default Index Page
 DirectoryIndex index.php index.html
 
-# 3. Prevent Direct Access to Sensitive Files, Backups, and Configurations
-<FilesMatch "(^\.env|\.sql$|\.bak$|\.log$|\.dump$|admin_cookie\.txt|Dockerfile|docker-entrypoint\.sh|railway\.json|\.git|\.htaccess)">
+# 3. Prevent Direct Access to Sensitive Files, Internal Directories, Backups, and Configurations
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(database|config|bin|includes|docs|\.git|\.agents)(/|$) - [F,L]
+</IfModule>
+
+<FilesMatch "(^\.env|\.sql$|\.bak$|\.log$|\.dump$|\.bat$|admin_cookie\.txt|Dockerfile|docker-entrypoint\.sh|railway\.json|\.git|\.htaccess)">
     <IfModule !mod_authz_core.c>
         Order allow,deny
         Deny from all

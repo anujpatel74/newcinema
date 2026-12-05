@@ -13,10 +13,10 @@ echo.
 
 where php >nul 2>nul
 if %ERRORLEVEL% equ 0 (
-    php -S 0.0.0.0:8000
+    php -S 0.0.0.0:8000 router.php
 ) else (
     echo [INFO] Using XAMPP PHP...
-    "C:\xampp\php\php.exe" -S 0.0.0.0:8000
+    "C:\xampp\php\php.exe" -S 0.0.0.0:8000 router.php
 )
 
 pause

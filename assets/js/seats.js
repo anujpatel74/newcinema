@@ -25,6 +25,29 @@ document.addEventListener('DOMContentLoaded', () => {
     const hiddenSeatsInput = document.getElementById('hiddenSelectedSeats');
     const windowPreviewEl = document.getElementById('seatWindowPreview');
 
+    // Restore guest-selected seats saved across login redirect (if still available)
+    try {
+        const restoredRaw = seatGrid.getAttribute('data-restored-seat-ids');
+        const restoredIds = restoredRaw ? JSON.parse(restoredRaw) : [];
+        if (Array.isArray(restoredIds)) {
+            restoredIds.slice(0, maxSeats).forEach(rid => {
+                const seatElem = document.querySelector(`.seat[data-seat-id="${parseInt(rid, 10)}"]`);
+                if (seatElem && !seatElem.classList.contains('booked') && !seatElem.classList.contains('selected')) {
+                    const seatId = seatElem.getAttribute('data-seat-id');
+                    const seatCode = seatElem.getAttribute('data-seat-code');
+                    const seatType = seatElem.getAttribute('data-seat-type');
+                    let price = regularPrice;
+                    if (seatType === 'premium') price = premiumPrice;
+                    if (seatType === 'recliner') price = reclinerPrice;
+                    seatElem.classList.add('selected');
+                    selectedSeats.set(seatId, { id: seatId, code: seatCode, type: seatType, price: price });
+                }
+            });
+        }
+    } catch (e) {
+        console.warn('Could not parse restored seat selection:', e);
+    }
+
     // Sync live booked/held seats from server
     async function syncBookedSeats() {
         try {
@@ -117,9 +140,14 @@ document.addEventListener('DOMContentLoaded', () => {
             if (codes.length === 0) {
                 selectedListEl.innerHTML = '<span class="text-secondary small fst-italic">No seats selected yet</span>';
             } else {
-                selectedListEl.innerHTML = codes.map(code =>
-                    `<span class="badge-gold-soft px-2 py-1 me-1 mb-1">${code}</span>`
-                ).join('');
+                const fragment = document.createDocumentFragment();
+                codes.forEach(code => {
+                    const badge = document.createElement('span');
+                    badge.className = 'badge-gold-soft px-2 py-1 me-1 mb-1';
+                    badge.textContent = String(code);
+                    fragment.appendChild(badge);
+                });
+                selectedListEl.replaceChildren(fragment);
             }
         }
 

@@ -5,7 +5,9 @@
 
 # Version control & local git
 .git
+.git/
 .gitignore
+.gitattributes
 .dockerignore
 
 # Secrets and local environments
@@ -14,12 +16,25 @@
 admin_cookie.txt
 *.cookie
 *.cookie.txt
+sess_*
+sessions/
 
-# Database backups, dumps, and scratch exports
+# Agent tools, documentation & local scripts
+.agents/
+skills-lock.json
+docs/
+README.md
+start-server.bat
+composer.lock
+
+# Database backups, dumps, and scratch exports (keep database/migrations/!)
+database/cinema_booking.sql
 database/backups/
 database/*.bak
 database/*.dump
+database/*.sql.gz
 *.sql.bak
+*.sqlite*
 
 # Server and runtime logs
 *.log
@@ -30,6 +45,13 @@ error_log
 tmp/
 temp/
 scratch/
+tests/
+*.tmp
+*.temp
+*.swp
+*.zip
+*~
+phpunit.xml*
 
 # IDE and OS metadata
 .idea/

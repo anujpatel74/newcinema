@@ -17,13 +17,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     sed \
     && rm -rf /var/lib/apt/lists/*
 
-# Install required PHP extensions (PDO MySQL, MySQLi, cURL, OPcache)
+# Install required PHP extensions (PDO MySQL, MySQLi, cURL, mbstring, OPcache)
 RUN docker-php-ext-install -j$(nproc) \
     pdo \
     pdo_mysql \
     mysqli \
     curl \
+    mbstring \
     opcache
+
+# Verify all mandatory production PHP extensions load cleanly at build time
+RUN php -r "foreach (['pdo', 'pdo_mysql', 'mysqli', 'curl', 'mbstring', 'openssl', 'json', 'session', 'opcache'] as \$ext) { if (!extension_loaded(\$ext)) { fwrite(STDERR, \"Missing PHP extension: {\$ext}\n\"); exit(1); } }"
 
 # --------------------------------------------------------
 # APACHE MPM & MODULE CONFIGURATION

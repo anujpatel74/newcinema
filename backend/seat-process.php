@@ -19,12 +19,8 @@ try {
     $pdo = getDBConnection();
 
     if ($action === 'get_booked_seats') {
-        // Automatically release expired pending holds
-        $pdo->exec("
-            UPDATE bookings 
-            SET booking_status = 'expired', payment_status = 'failed' 
-            WHERE booking_status = 'pending' AND expires_at IS NOT NULL AND expires_at < NOW()
-        ");
+        // Automatically release expired pending holds and clean orphaned booking_seats
+        release_expired_booking_holds($pdo);
 
         // Fetch all seat IDs that are booked or currently held under active checkout
         $stmt = $pdo->prepare("

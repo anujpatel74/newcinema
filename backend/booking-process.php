@@ -10,8 +10,22 @@ require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../config/razorpay.php';
 
 if (!is_logged_in()) {
-    $_SESSION['redirect_after_login'] = $_SERVER['HTTP_REFERER'] ?? base_url('movies.php');
-    set_flash('warning', 'Please sign in to proceed with your ticket booking.');
+    $guestShowId = isset($_POST['show_id']) ? (int)$_POST['show_id'] : 0;
+    $guestSeatsRaw = json_decode($_POST['selected_seats'] ?? '[]', true);
+    $guestSeatIds = is_array($guestSeatsRaw)
+        ? array_values(array_unique(array_filter(array_map(fn($s) => (int)($s['id'] ?? 0), $guestSeatsRaw), fn($id) => $id > 0)))
+        : [];
+    if ($guestShowId > 0 && !empty($guestSeatIds)) {
+        $_SESSION['pending_seat_selection'] = [
+            'show_id'  => $guestShowId,
+            'seat_ids' => array_slice($guestSeatIds, 0, 8),
+            'saved_at' => time()
+        ];
+        $_SESSION['redirect_after_login'] = base_url("seats.php?show_id={$guestShowId}");
+    } else {
+        $_SESSION['redirect_after_login'] = sanitize_redirect_url($_SERVER['HTTP_REFERER'] ?? '', base_url('movies.php'));
+    }
+    set_flash('warning', 'Please sign in to lock your selected seats and proceed to payment.');
     redirect(base_url('login.php'));
 }
 
@@ -34,26 +48,23 @@ if ($showId <= 0) {
 }
 
 $seats = json_decode($rawSeats, true);
-if (!is_array($seats) || count($seats) === 0) {
-    set_flash('warning', 'Please select at least one seat to proceed.');
+$seatIds = is_array($seats)
+    ? array_values(array_unique(array_filter(array_map(fn($s) => (int)($s['id'] ?? 0), $seats), fn($id) => $id > 0)))
+    : [];
+
+if (empty($seatIds)) {
+    set_flash('warning', 'Please select at least one valid seat to proceed.');
     redirect(base_url("seats.php?show_id={$showId}"));
 }
 
-if (count($seats) > 8) {
+if (count($seatIds) > 8) {
     set_flash('warning', 'You can select a maximum of 8 seats per booking.');
     redirect(base_url("seats.php?show_id={$showId}"));
 }
 
 $pdo = getDBConnection();
 
-// 1. Release all expired pending seat holds system-wide
-$pdo->exec("
-    UPDATE bookings 
-    SET booking_status = 'expired', payment_status = 'failed' 
-    WHERE booking_status = 'pending' AND expires_at IS NOT NULL AND expires_at < NOW()
-");
-
-// 2. Fetch Show and Movie details
+// Fetch Show and Movie details (verify active show, theatre, screen, and future showtime)
 $stmt = $pdo->prepare("
     SELECT s.*, 
            m.title AS movie_title, m.poster_url, m.certificate, m.duration_mins,
@@ -63,32 +74,45 @@ $stmt = $pdo->prepare("
     JOIN movies m ON s.movie_id = m.id
     JOIN theatres t ON s.theatre_id = t.id
     JOIN screens sc ON s.screen_id = sc.id
-    WHERE s.id = ? AND s.status = 'active'
+    WHERE s.id = ?
+      AND s.status = 'active'
+      AND t.is_active = 1
+      AND sc.is_active = 1
+      AND m.status IN ('now_showing', 'coming_soon')
+      AND CONCAT(s.show_date, ' ', s.show_time) >= NOW()
     LIMIT 1
 ");
 $stmt->execute([$showId]);
 $show = $stmt->fetch();
 
 if (!$show) {
-    set_flash('danger', 'The selected show is no longer active or could not be found.');
+    set_flash('danger', 'The selected show has already started or is no longer active.');
     redirect(base_url('movies.php'));
 }
 
-// 3. Begin Transaction with Pessimistic Concurrency Locking
+// 3. Begin Transaction with Pessimistic Concurrency Locking (DB lock only, no HTTP calls inside tx)
 $pdo->beginTransaction();
 
 try {
     $userId = (int)$_SESSION['user_id'];
-    $seatIds = array_map(fn($s) => (int)$s['id'], $seats);
     $inPlaceholders = implode(',', array_fill(0, count($seatIds), '?'));
 
-    // Cancel any previous uncompleted pending bookings by this user for this show
-    $cancelStmt = $pdo->prepare("
-        UPDATE bookings 
-        SET booking_status = 'cancelled' 
+    // Release expired holds atomically inside lock window
+    release_expired_booking_holds($pdo);
+
+    // Cancel any previous uncompleted pending bookings by this user for this show AND free their seat locks
+    $prevStmt = $pdo->prepare("
+        SELECT id FROM bookings
         WHERE user_id = ? AND show_id = ? AND booking_status = 'pending'
+        FOR UPDATE
     ");
-    $cancelStmt->execute([$userId, $showId]);
+    $prevStmt->execute([$userId, $showId]);
+    $prevPendingIds = $prevStmt->fetchAll(PDO::FETCH_COLUMN);
+    if (!empty($prevPendingIds)) {
+        $prevPh = implode(',', array_fill(0, count($prevPendingIds), '?'));
+        $pdo->prepare("DELETE FROM booking_seats WHERE booking_id IN ($prevPh)")->execute($prevPendingIds);
+        $pdo->prepare("UPDATE bookings SET booking_status = 'cancelled', payment_status = 'failed' WHERE id IN ($prevPh)")->execute($prevPendingIds);
+    }
 
     // Check if any seat is already confirmed OR held by another user with active hold
     $checkSql = "
@@ -113,11 +137,11 @@ try {
         redirect(base_url("seats.php?show_id={$showId}"));
     }
 
-    // Re-verify seats exist in screen and calculate authoritative server-side prices
+    // Re-verify active seats exist in screen and calculate authoritative server-side prices
     $stmt = $pdo->prepare("
         SELECT id, seat_code, seat_type 
         FROM seats 
-        WHERE screen_id = ? AND id IN ($inPlaceholders)
+        WHERE screen_id = ? AND is_active = 1 AND id IN ($inPlaceholders)
     ");
     $stmt->execute(array_merge([$show['screen_id']], $seatIds));
     $validSeats = $stmt->fetchAll();
@@ -152,23 +176,11 @@ try {
     // Generate unique booking reference
     $bookingReference = generate_booking_reference();
 
-    // 10 minutes hold window
+    // 10 minutes hold window (computed directly in synchronized MySQL clock)
     $holdSeconds = 600;
     $expiresAtTimestamp = time() + $holdSeconds;
-    $expiresAtSql = date('Y-m-d H:i:s', $expiresAtTimestamp);
 
-    // Create Razorpay Order securely
-    $amountInPaise = (int)round($grandTotal * 100);
-    $orderResult = razorpay_create_order($amountInPaise, $bookingReference, [
-        'booking_reference' => $bookingReference,
-        'movie_title'       => $show['movie_title'],
-        'show_id'           => $showId,
-        'user_id'           => $userId
-    ]);
-
-    $razorpayOrderId = $orderResult['order_id'];
-
-    // Insert pending booking into bookings table
+    // Insert pending booking into bookings table (razorpay_order_id attached after commit)
     $stmt = $pdo->prepare("
         INSERT INTO bookings (
             booking_reference, user_id, show_id, total_seats,
@@ -177,7 +189,7 @@ try {
         ) VALUES (
             ?, ?, ?, ?,
             ?, ?, ?, ?,
-            'pending', 'pending', ?, ?, NOW()
+            'pending', 'pending', NULL, DATE_ADD(NOW(), INTERVAL 600 SECOND), NOW()
         )
     ");
     $stmt->execute([
@@ -188,9 +200,7 @@ try {
         $subtotal,
         $convenienceFee,
         $taxAmount,
-        $grandTotal,
-        $razorpayOrderId,
-        $expiresAtSql
+        $grandTotal
     ]);
 
     $bookingId = (int)$pdo->lastInsertId();
@@ -214,6 +224,24 @@ try {
     }
 
     $pdo->commit();
+    unset($_SESSION['pending_seat_selection']);
+
+    // Create Razorpay Order OUTSIDE DB transaction so external HTTP latency never holds seat locks
+    $amountInPaise = (int)round($grandTotal * 100);
+    $razorpayOrderId = '';
+    if (razorpay_is_configured()) {
+        $orderResult = razorpay_create_order($amountInPaise, $bookingReference, [
+            'booking_reference' => $bookingReference,
+            'movie_title'       => $show['movie_title'],
+            'show_id'           => $showId,
+            'user_id'           => $userId
+        ]);
+        if (!empty($orderResult['success']) && !empty($orderResult['order_id'])) {
+            $razorpayOrderId = (string)$orderResult['order_id'];
+            $ordStmt = $pdo->prepare("UPDATE bookings SET razorpay_order_id = ? WHERE id = ? AND booking_status = 'pending'");
+            $ordStmt->execute([$razorpayOrderId, $bookingId]);
+        }
+    }
 
     // Store in checkout session
     $_SESSION['checkout_data'] = [

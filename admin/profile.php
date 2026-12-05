@@ -62,6 +62,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // 2. CHANGE PASSWORD
     if ($action === 'change_password') {
+        $pwWait = check_login_rate_limit('admin_pass_change', (string)$adminId, 5, 300);
+        if ($pwWait > 0) {
+            set_flash('danger', "Too many failed password verification attempts. Please wait {$pwWait} seconds.");
+            redirect(base_url('admin/profile.php'));
+        }
+
         $currentPassword = $_POST['current_password'] ?? '';
         $newPassword = $_POST['new_password'] ?? '';
         $confirmPassword = $_POST['confirm_password'] ?? '';
@@ -69,12 +75,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (empty($currentPassword) || empty($newPassword) || empty($confirmPassword)) {
             set_flash('danger', 'All password fields are required.');
         } elseif (!password_verify($currentPassword, $admin['password'])) {
+            record_failed_login_attempt('admin_pass_change', (string)$adminId, 5, 300);
             set_flash('danger', 'The current password you entered is incorrect.');
         } elseif (strlen($newPassword) < 8) {
             set_flash('danger', 'New password must be at least 8 characters long.');
         } elseif ($newPassword !== $confirmPassword) {
             set_flash('danger', 'New password and confirmation password do not match.');
         } else {
+            clear_login_rate_limit('admin_pass_change', (string)$adminId);
             // Hash using PASSWORD_DEFAULT (BCrypt / Argon2 depending on PHP configuration)
             $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
 

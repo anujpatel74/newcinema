@@ -44,9 +44,19 @@ try {
     $searchWildcard = '%' . $query . '%';
     $stmt = $pdo->prepare("
         SELECT m.*,
-               (SELECT COUNT(*) FROM shows s WHERE s.movie_id = m.id AND s.show_date >= CURDATE() AND s.status = 'active') AS active_shows_count
+               (SELECT COUNT(*)
+                FROM shows s
+                JOIN theatres t ON s.theatre_id = t.id
+                JOIN screens sc ON s.screen_id = sc.id
+                WHERE s.movie_id = m.id
+                  AND s.show_date >= CURDATE()
+                  AND s.status = 'active'
+                  AND t.is_active = 1
+                  AND sc.is_active = 1
+                  AND CONCAT(s.show_date, ' ', s.show_time) >= NOW()
+               ) AS active_shows_count
         FROM movies m
-        WHERE m.title LIKE ? OR m.genre LIKE ?
+        WHERE m.status != 'archived' AND (m.title LIKE ? OR m.genre LIKE ?)
         ORDER BY 
             CASE WHEN m.title LIKE ? THEN 0 ELSE 1 END,
             m.status ASC,

@@ -10,20 +10,58 @@ $pdo = getDBConnection();
 
 $action = $_POST['action'] ?? '';
 
-// Handle Delete Theatre
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'delete') {
+// Handle Toggle Active Status (Soft-Deactivate / Reactivate)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'toggle_active') {
+    require_admin_role(['superadmin', 'admin']);
     $token = $_POST['csrf_token'] ?? '';
     if (verify_csrf($token)) {
         $theatreId = (int)($_POST['id'] ?? 0);
-        $stmt = $pdo->prepare("DELETE FROM theatres WHERE id = ?");
-        $stmt->execute([$theatreId]);
-        set_flash('success', 'Theatre deleted successfully.');
+        $targetState = ((int)($_POST['is_active'] ?? 1) === 1) ? 0 : 1;
+        if ($theatreId > 0) {
+            $pdo->beginTransaction();
+            $pdo->prepare("UPDATE theatres SET is_active = ? WHERE id = ?")->execute([$targetState, $theatreId]);
+            if ($targetState === 0) {
+                $pdo->prepare("UPDATE shows SET status = 'cancelled' WHERE theatre_id = ? AND status = 'active'")->execute([$theatreId]);
+            }
+            $pdo->commit();
+            set_flash('success', $targetState === 1 ? 'Theatre reactivated.' : 'Theatre deactivated (historical bookings preserved).');
+        }
+    }
+    redirect(base_url('admin/theatres.php'));
+}
+
+// Handle Delete / Safe Deactivate Theatre (preserves historical bookings & payments)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && $action === 'delete') {
+    require_admin_role(['superadmin', 'admin']);
+    $token = $_POST['csrf_token'] ?? '';
+    if (verify_csrf($token)) {
+        $theatreId = (int)($_POST['id'] ?? 0);
+        if ($theatreId > 0) {
+            $bkCnt = $pdo->prepare("SELECT COUNT(*) FROM bookings b JOIN shows s ON b.show_id = s.id WHERE s.theatre_id = ?");
+            $bkCnt->execute([$theatreId]);
+            if ((int)$bkCnt->fetchColumn() > 0) {
+                $pdo->beginTransaction();
+                $pdo->prepare("UPDATE theatres SET is_active = 0 WHERE id = ?")->execute([$theatreId]);
+                $pdo->prepare("UPDATE screens SET is_active = 0 WHERE theatre_id = ?")->execute([$theatreId]);
+                $pdo->prepare("UPDATE shows SET status = 'cancelled' WHERE theatre_id = ? AND status = 'active'")->execute([$theatreId]);
+                $pdo->commit();
+                set_flash('warning', 'Theatre deactivated to preserve historical booking & payment records.');
+            } else {
+                $pdo->beginTransaction();
+                $pdo->prepare("DELETE FROM shows WHERE theatre_id = ?")->execute([$theatreId]);
+                $pdo->prepare("DELETE FROM screens WHERE theatre_id = ?")->execute([$theatreId]);
+                $pdo->prepare("DELETE FROM theatres WHERE id = ?")->execute([$theatreId]);
+                $pdo->commit();
+                set_flash('success', 'Theatre deleted successfully.');
+            }
+        }
     }
     redirect(base_url('admin/theatres.php'));
 }
 
 // Handle Add / Edit Theatre
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($action, ['create', 'update'])) {
+    require_admin_role(['superadmin', 'admin']);
     $token = $_POST['csrf_token'] ?? '';
     if (!verify_csrf($token)) {
         set_flash('danger', 'Security validation failed.');
@@ -76,9 +114,11 @@ include __DIR__ . '/includes/header.php';
     </div>
     <div class="d-flex flex-wrap gap-2 align-items-center">
         <input type="text" class="form-control form-control-sm cinematic-input" style="width: 220px;" placeholder="Search theatres or city..." data-table-search="#adminTheatresTable">
+        <?php if (has_admin_role(['superadmin', 'admin'])): ?>
         <button class="btn btn-admin-gold btn-sm px-3" data-bs-toggle="modal" data-bs-target="#theatreModal" onclick="openCreateModal()">
             <i class="bi bi-plus-circle me-1"></i>Add Theatre
         </button>
+        <?php endif; ?>
     </div>
 </div>
 
@@ -99,7 +139,12 @@ include __DIR__ . '/includes/header.php';
                 <?php foreach ($theatres as $t): ?>
                     <tr>
                         <td>
-                            <h6 class="text-white fw-bold mb-1"><i class="bi bi-building text-gold me-2"></i><?= htmlspecialchars($t['name']) ?></h6>
+                            <h6 class="text-white fw-bold mb-1">
+                                <i class="bi bi-building text-gold me-2"></i><?= htmlspecialchars($t['name']) ?>
+                                <?php if ((int)$t['is_active'] === 0): ?>
+                                    <span class="badge bg-secondary bg-opacity-25 text-secondary ms-1 fs-xs">Inactive</span>
+                                <?php endif; ?>
+                            </h6>
                             <small class="text-secondary"><?= htmlspecialchars($t['facilities']) ?></small>
                         </td>
                         <td>
@@ -115,18 +160,32 @@ include __DIR__ . '/includes/header.php';
                             <span class="text-secondary small"><?= htmlspecialchars($t['contact_phone'] ?? '-') ?></span>
                         </td>
                         <td class="text-end">
-                            <button type="button" class="btn btn-sm btn-outline-info rounded-circle me-1" onclick='openEditModal(<?= json_encode($t) ?>)' title="Edit">
+                            <?php if (has_admin_role(['superadmin', 'admin'])): ?>
+                            <button type="button" class="btn btn-sm btn-outline-info rounded-circle me-1" data-theatre="<?= htmlspecialchars(json_encode($t, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>" onclick="openEditModalFromBtn(this)" title="Edit">
                                 <i class="bi bi-pencil"></i>
                             </button>
 
-                            <form action="" method="POST" class="d-inline" onsubmit="return confirm('Delete this theatre and all its screens/shows?');">
+                            <form action="" method="POST" class="d-inline">
+                                <?= csrf_input() ?>
+                                <input type="hidden" name="action" value="toggle_active">
+                                <input type="hidden" name="id" value="<?= $t['id'] ?>">
+                                <input type="hidden" name="is_active" value="<?= (int)$t['is_active'] ?>">
+                                <button type="submit" class="btn btn-sm btn-outline-<?= (int)$t['is_active'] === 1 ? 'warning' : 'success' ?> rounded-circle me-1" title="<?= (int)$t['is_active'] === 1 ? 'Deactivate' : 'Activate' ?>">
+                                    <i class="bi bi-<?= (int)$t['is_active'] === 1 ? 'pause-circle' : 'play-circle' ?>"></i>
+                                </button>
+                            </form>
+
+                            <form action="" method="POST" class="d-inline" onsubmit="return confirm('Delete or deactivate this theatre? Historical bookings & payments will be preserved.');">
                                 <?= csrf_input() ?>
                                 <input type="hidden" name="action" value="delete">
                                 <input type="hidden" name="id" value="<?= $t['id'] ?>">
-                                <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle" title="Delete">
+                                <button type="submit" class="btn btn-sm btn-outline-danger rounded-circle" title="Delete / Deactivate">
                                     <i class="bi bi-trash"></i>
                                 </button>
                             </form>
+                            <?php else: ?>
+                                <span class="badge bg-dark border border-secondary text-secondary fs-xs">Read Only</span>
+                            <?php endif; ?>
                         </td>
                     </tr>
                 <?php endforeach; ?>
@@ -181,36 +240,12 @@ include __DIR__ . '/includes/header.php';
 
                 <div class="modal-footer border-secondary border-opacity-25">
                     <button type="button" class="btn btn-outline-light rounded-pill px-3" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-cinematic-gradient rounded-pill px-4">Save Theatre</button>
+                    <button type="submit" class="btn btn-admin-gold rounded-pill px-4">Save Theatre</button>
                 </div>
             </form>
         </div>
     </div>
 </div>
-
-<script>
-function openCreateModal() {
-    document.getElementById('theatreModalTitle').textContent = 'Add Theatre';
-    document.getElementById('theatreFormAction').value = 'create';
-    document.getElementById('theatreId').value = '';
-    document.getElementById('tName').value = '';
-    document.getElementById('tAddress').value = '';
-    document.getElementById('tPhone').value = '';
-}
-
-function openEditModal(t) {
-    const modal = new bootstrap.Modal(document.getElementById('theatreModal'));
-    document.getElementById('theatreModalTitle').textContent = 'Edit Theatre';
-    document.getElementById('theatreFormAction').value = 'update';
-    document.getElementById('theatreId').value = t.id;
-    document.getElementById('tCity').value = t.city_id;
-    document.getElementById('tName').value = t.name;
-    document.getElementById('tAddress').value = t.address;
-    document.getElementById('tPhone').value = t.contact_phone || '';
-    document.getElementById('tFacilities').value = t.facilities || '';
-    modal.show();
-}
-</script>
 
 <?php include __DIR__ . '/includes/footer.php'; ?>
 

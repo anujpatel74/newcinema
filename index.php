@@ -538,35 +538,4 @@ include __DIR__ . '/includes/header.php';
 
 </div>
 
-<script>
-document.addEventListener('DOMContentLoaded', () => {
-    const filterBtns = document.querySelectorAll('.home-filter-btn');
-    const items = document.querySelectorAll('.home-movie-item');
-    const emptyState = document.getElementById('homeFilterEmpty');
-
-    if (filterBtns.length && items.length) {
-        filterBtns.forEach(btn => {
-            btn.addEventListener('click', () => {
-                filterBtns.forEach(b => b.classList.remove('active'));
-                btn.classList.add('active');
-
-                const target = btn.getAttribute('data-home-filter');
-                let visibleCount = 0;
-
-                items.forEach(item => {
-                    const genre = (item.getAttribute('data-genre') || '').toLowerCase();
-                    const matches = (target === 'all' || genre.includes(target.toLowerCase()));
-                    item.style.display = matches ? '' : 'none';
-                    if (matches) visibleCount++;
-                });
-
-                if (emptyState) {
-                    emptyState.classList.toggle('d-none', visibleCount > 0);
-                }
-            });
-        });
-    }
-});
-</script>
-
 <?php include __DIR__ . '/includes/footer.php'; ?>

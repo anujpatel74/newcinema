@@ -176,8 +176,14 @@ include __DIR__ . '/includes/header.php';
                         <i class="bi bi-geo-alt text-gold me-1"></i>Change City (<?= htmlspecialchars($activeCity['name']) ?>)
                     </button>
                     <ul class="dropdown-menu dropdown-menu-city dropdown-menu-end shadow">
-                        <?php foreach (get_all_cities() as $c): ?>
-                            <li><a class="dropdown-item" href="?id=<?= (int)$movie['id'] ?>&city=<?= (int)$c['id'] ?>"><?= htmlspecialchars($c['name']) ?></a></li>
+                        <?php
+                        $mdCityParams = $_GET;
+                        $mdCityParams['id'] = (int)$movie['id'];
+                        foreach (get_all_cities() as $c):
+                            $mdCityParams['city'] = (int)$c['id'];
+                            $mdCityHref = '?' . htmlspecialchars(http_build_query($mdCityParams), ENT_QUOTES, 'UTF-8');
+                        ?>
+                            <li><a class="dropdown-item" href="<?= $mdCityHref ?>"><?= htmlspecialchars($c['name']) ?></a></li>
                         <?php endforeach; ?>
                     </ul>
                 </div>
@@ -193,7 +199,13 @@ include __DIR__ . '/includes/header.php';
                         $dayLabel = $isToday ? 'TODAY' : ($isTomorrow ? 'TOM' : strtoupper($dt->format('D')));
                         $isActive = ($date === $selectedDate);
                     ?>
-                    <a href="?id=<?= (int)$movie['id'] ?>&date=<?= $date ?><?= isset($_GET['city']) ? '&city=' . (int)$_GET['city'] : '' ?>" class="date-pill <?= $isActive ? 'active' : '' ?>">
+                    <?php
+                    $mdDateParams = $_GET;
+                    $mdDateParams['id'] = (int)$movie['id'];
+                    $mdDateParams['date'] = $date;
+                    $mdDateHref = '?' . htmlspecialchars(http_build_query($mdDateParams), ENT_QUOTES, 'UTF-8');
+                    ?>
+                    <a href="<?= $mdDateHref ?>" class="date-pill <?= $isActive ? 'active' : '' ?>">
                         <span class="day-name"><?= $dayLabel ?></span>
                         <span class="day-number"><?= $dt->format('d') ?></span>
                         <span class="month-name"><?= strtoupper($dt->format('M')) ?></span>
