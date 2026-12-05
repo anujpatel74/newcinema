@@ -244,11 +244,10 @@ SET FOREIGN_KEY_CHECKS = 1;
 -- SEED DATA
 -- ========================================================
 
--- 1. Development Demo Admin (FOR LOCAL TESTING ONLY: Username: anujdev / Password: 10june)
--- In production deployments, administrators MUST be created using: php bin/admin-cli.php create
--- To reset this admin password, run: php bin/admin-cli.php reset-password --username=anujdev --password="YourNewPassword"
+-- 1. Superadmin Account (Username: anujdeva)
+-- To create additional admins or reset passwords, run: php bin/admin-cli.php help
 INSERT INTO `admins` (`id`, `username`, `full_name`, `email`, `password`, `role`, `status`) VALUES
-(1, 'anujdev', 'Anuj Dev', 'anujdev@cinemabooking.com', '$2y$10$tC1JLMtoveIf6iSAhMdPpud.SCvB5QBJp5/qbzmvBQU5uQIHEJdmy', 'superadmin', 'active');
+(1, 'anujdeva', 'Anuj Dev', 'anujdeva@cinemabooking.com', '$2y$10$KyHNjdU.wsZjIERXzCyFGeISHQjPsm7hbqPqSEAhr0nwN3Ecmztci', 'superadmin', 'active');
 
 -- 2. Demo User (Password: User@123)
 INSERT INTO `users` (`id`, `full_name`, `email`, `phone`, `password`, `role`, `status`) VALUES

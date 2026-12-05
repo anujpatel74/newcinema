@@ -277,7 +277,13 @@ $admCsrf = extract_csrf($admLoginPage['body']);
 $admBad = http_post($baseUrl . '/admin/login.php', ['csrf_token' => $admCsrf, 'username' => $adminUser, 'password' => 'BadPass'], $adminCookie);
 test_assert(str_contains($admBad['url'], 'admin/login.php'), 'ADMIN: Invalid admin password rejected');
 
-// Admin valid login
+// Admin valid login (seeded superadmin anujdeva from migration 010)
+$defaultAdminCookie = new_cookie_jar();
+$defAdmPage = http_get($baseUrl . '/admin/login.php', $defaultAdminCookie);
+$defAdmOk = http_post($baseUrl . '/admin/login.php', ['csrf_token' => extract_csrf($defAdmPage['body']), 'username' => 'anujdeva', 'password' => '10juneanuj'], $defaultAdminCookie);
+test_assert(str_contains($defAdmOk['url'], 'admin/index.php') && str_contains($defAdmOk['body'], 'Operational Overview'), 'ADMIN: Seeded superadmin anujdeva logs into admin/index.php', 'url=' . $defAdmOk['url']);
+
+// Admin valid login (test suite superadmin)
 $admOk = http_post($baseUrl . '/admin/login.php', ['csrf_token' => $admCsrf, 'username' => $adminUser, 'password' => 'Admin@1234'], $adminCookie);
 test_assert(str_contains($admOk['url'], 'admin/index.php') && str_contains($admOk['body'], 'Operational Overview'), 'ADMIN: Valid superadmin login opens admin/index.php', 'url=' . $admOk['url'] . ' code=' . $admOk['code']);
 
