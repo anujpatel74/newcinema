@@ -27,7 +27,7 @@ RUN docker-php-ext-install -j$(nproc) \
     opcache
 
 # Verify all mandatory production PHP extensions load cleanly at build time
-RUN php -r "foreach (['pdo', 'pdo_mysql', 'mysqli', 'curl', 'mbstring', 'openssl', 'json', 'session', 'opcache'] as \$ext) { if (!extension_loaded(\$ext)) { fwrite(STDERR, \"Missing PHP extension: {\$ext}\n\"); exit(1); } }"
+RUN php -r "foreach (['pdo', 'pdo_mysql', 'mysqli', 'curl', 'mbstring', 'openssl', 'json', 'session', 'Zend OPcache'] as \$ext) { if (!extension_loaded(\$ext)) { fwrite(STDERR, \"Missing PHP extension: {\$ext}\n\"); exit(1); } }"
 
 # --------------------------------------------------------
 # APACHE MPM & MODULE CONFIGURATION
