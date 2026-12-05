@@ -92,9 +92,15 @@ movie-ticket/
 │   ├── migrate.php               # Idempotent Migration Runner
 │   ├── backup.php                # Timestamped SQL Backup Script
 │   └── migrations/
-│       ├── 001_create_tables.sql                 # Core Schema Tables (IF NOT EXISTS)
-│       ├── 002_seed_initial_catalog.sql          # Initial Master Catalog & Demo Seed
-│       └── 003_add_razorpay_and_hold_columns.sql # Payment Gateway & Seat Hold Expiry Columns
+│       ├── 001_create_tables.sql                       # Core Schema Tables (IF NOT EXISTS)
+│       ├── 002_seed_initial_catalog.sql                # Initial Master Catalog & Demo Seed
+│       ├── 003_add_razorpay_and_hold_columns.sql       # Payment Gateway & Seat Hold Expiry Columns
+│       ├── 004_catalog_constraints_and_trailers.sql    # Trailer URLs & Catalog Constraints
+│       ├── 005_integrity_constraints_and_archival.sql  # RBAC, Soft-Delete & Rate-Limit Tables
+│       ├── 006_optimize_indexes_and_payment_uniqueness.sql # Index Cleanup & Payment Uniqueness
+│       ├── 007_refund_recovery_and_financial_audit.sql # Refund Recovery Queue & Ledger Columns
+│       ├── 008_webhook_events_and_refund_concurrency.sql # Webhook Event Idempotency & Locks
+│       └── 009_fencing_and_webhook_recovery.sql        # Fencing Tokens & Refund Audit History
 │
 ├── includes/
 │   ├── header.php                # Global HTML Head, Meta & Fonts
@@ -188,11 +194,12 @@ Designed for offline lab demonstrations without external internet dependencies:
 
 ## 7. BCA VIVA ARCHITECTURE & DATABASE RELATIONSHIPS
 
-1. **Normalized MySQL Schema (11 Tables):**
+1. **Normalized MySQL Schema (16 Tables across Migrations `001`–`009`):**
    - `cities` 1→N `theatres` 1→N `screens` 1→N `seats` (60 configured seats/screen: Recliner, Premium, Regular)
-   - `movies` & `screens` → `shows` (scheduled date/time + tier pricing)
-   - `users` & `shows` → `bookings` 1→N `booking_seats` & 1→1 `payments`
-   - `admins` (isolated administrator accounts managed via CLI/admin portal)
+   - `movies` & `screens` → `shows` (scheduled date/time + tier pricing, soft-archival columns)
+   - `users` & `shows` → `bookings` 1→N `booking_seats` & `payments` (with unique payment ID guards)
+   - `payment_refunds`, `payment_refund_history`, `razorpay_webhook_events` (idempotent webhook & refund recovery)
+   - `admins` (RBAC: `superadmin`, `admin`, `manager`), `login_attempts`, `schema_migrations`
 2. **End-to-End Booking Lifecycle:**
    1. Browse/Filter Movies (`index.php`, `movies.php`) → Pick Theatre & Showtime (`movie-details.php`, `theatres.php`, `booking.php`)
    2. Choose Seats (`seats.php`) → Server row lock (`FOR UPDATE`) creates `pending` booking with 10-minute `expires_at` (`backend/booking-process.php`)
@@ -207,15 +214,19 @@ Copy `.env.example` to `.env` for local overrides or configure variables in your
 
 | Variable Name | Required | Description |
 |:---|:---|:---|
+| `APP_ENV` | Optional / Cloud | Set `production` on Railway (controls debug masking & cookie flags) |
+| `APP_URL` | Recommended | Public base URL (e.g. `http://127.0.0.1:8000` or your Railway HTTPS domain) |
+| `ALLOW_DEMO_PAYMENT` | Demo Mode | Set `true` to enable clearly labeled **DEMO ONLY** channels (`UPI`, `Card`, `NetBanking`) locally or on Railway; stays disabled if `false`, missing, or live Razorpay keys are active |
 | `MYSQLHOST` / `DB_HOST` | Cloud / Optional | MySQL host (defaults to `localhost` in local dev) |
 | `MYSQLPORT` / `DB_PORT` | Cloud / Optional | MySQL port (defaults to `3306`) |
 | `MYSQLDATABASE` / `DB_NAME` | Cloud / Optional | Database name (defaults to `cinema_booking`) |
 | `MYSQLUSER` / `DB_USER` | Cloud / Optional | Database user (defaults to `root` locally) |
 | `MYSQLPASSWORD` / `DB_PASS` | Cloud / Optional | Database password |
+| `DATABASE_URL` / `MYSQL_URL` | Cloud Alternate | Single MySQL URI supported automatically alongside split `MYSQL*`/`DB_*` vars |
 | `PORT` | Railway | Listening port bound dynamically by `docker-entrypoint.sh` |
-| `RAZORPAY_KEY_ID` | Payment SDK | Razorpay API Key ID (`rzp_test_...` / `rzp_live_...`) |
-| `RAZORPAY_KEY_SECRET` | Payment SDK | Razorpay API Secret (server-only, never exposed in JS) |
-| `RAZORPAY_WEBHOOK_SECRET` | Webhooks | Secret configured in Razorpay Dashboard Webhooks |
+| `RAZORPAY_KEY_ID` | Optional Payment | Razorpay API Key ID (`rzp_test_...` / `rzp_live_...`) |
+| `RAZORPAY_KEY_SECRET` | Optional Payment | Razorpay API Secret (server-only, never exposed in JS) |
+| `RAZORPAY_WEBHOOK_SECRET` | Optional Webhooks | Secret configured in Razorpay Dashboard Webhooks |
 | `TMDB_API_KEY` | Optional | TMDB v3 API Key for external movie lookups |
 | `TMDB_READ_TOKEN` | Optional | TMDB v4 Bearer Read Access Token |
 
@@ -236,10 +247,12 @@ Copy `.env.example` to `.env` for local overrides or configure variables in your
 
 ## 10. DATABASE MIGRATIONS, BACKUPS & SECURITY
 
-- **Migrations:** Check status with `php database/migrate.php status`; apply updates non-destructively with `php database/migrate.php` (`001` tables, `002` catalog seed, `003` Razorpay & seat-hold columns).
+- **Migrations:** Check status with `php database/migrate.php status`; apply updates non-destructively with `php database/migrate.php` (`001`–`009` incremental idempotent SQL migrations).
 - **Backups:** Export full timestamped SQL dumps via `php database/backup.php` (saved inside `database/backups/` and blocked from HTTP access via `.htaccess`).
 - **Hardening:**
   - `session_regenerate_id(true)` on login/logout to prevent session fixation.
   - CSRF token checks across state-changing forms and AJAX payment verification.
   - `HttpOnly` + `SameSite=Lax` cookies with dynamic HTTPS detection.
   - `.htaccess` denies direct browser access to `.env`, `.sql`, `.bak`, `.log`, `.git`, `Dockerfile`, and `railway.json`.
+#   n e w c i n e m a  
+ 

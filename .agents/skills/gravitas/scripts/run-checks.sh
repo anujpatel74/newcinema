@@ -74,17 +74,25 @@ if [ -f "pyproject.toml" ] || [ -f "setup.py" ] || [ -f "requirements.txt" ]; th
         PYTHON_CMD=".venv/bin/python3"
     elif [ -f "venv/bin/python3" ]; then
         PYTHON_CMD="venv/bin/python3"
-    elif ! command -v $PYTHON_CMD &>/dev/null; then
+    elif ! command -v "$PYTHON_CMD" &>/dev/null; then
         PYTHON_CMD="python"
     fi
 
-    if command -v $PYTHON_CMD &>/dev/null; then
+    if command -v "$PYTHON_CMD" &>/dev/null; then
         echo "Running syntax check..."
-        if $PYTHON_CMD -m py_compile $(find . -name "*.py" -not -path "./.venv/*" -not -path "./venv/*" | head -20) 2>&1; then
-            echo "✓ Syntax check passed"
+        py_files=()
+        while IFS= read -r f; do
+            py_files+=("$f")
+        done < <(find . -name "*.py" -not -path "./.venv/*" -not -path "./venv/*" | head -n 20 || true)
+        if [ ${#py_files[@]} -gt 0 ]; then
+            if "$PYTHON_CMD" -m py_compile "${py_files[@]}" 2>&1; then
+                echo "✓ Syntax check passed"
+            else
+                echo "✗ Syntax check failed"
+                FAILED=1
+            fi
         else
-            echo "✗ Syntax check failed"
-            FAILED=1
+            echo "No Python files found to syntax-check"
         fi
     fi
 
@@ -96,7 +104,7 @@ if [ -f "pyproject.toml" ] || [ -f "setup.py" ] || [ -f "requirements.txt" ]; th
             echo "✗ Tests failed"
             FAILED=1
         fi
-    elif command -v $PYTHON_CMD &>/dev/null && [ -d "tests" ]; then
+    elif command -v "$PYTHON_CMD" &>/dev/null && [ -d "tests" ]; then
         echo "Running tests with unittest..."
         if $PYTHON_CMD -m unittest discover -s tests -v 2>&1; then
             echo "✓ Tests passed"
