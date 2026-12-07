@@ -85,6 +85,11 @@ include __DIR__ . '/includes/header.php';
                                     <span class="text-white"><?= format_date($booking['show_date'], 'D, d M Y') ?> at <?= format_time($booking['show_time']) ?></span>
                                 </div>
                                 <div class="col-sm-6 text-secondary mt-2">
+                                    <i class="bi bi-person-badge text-gold me-1"></i><strong>Customer Details:</strong><br>
+                                    <span class="text-white"><?= htmlspecialchars($booking['user_name']) ?></span>
+                                    <div class="fs-xs text-secondary"><?= htmlspecialchars($booking['user_email'] ?? '') ?><?= !empty($booking['user_phone']) ? ' &bull; ' . htmlspecialchars($booking['user_phone']) : '' ?></div>
+                                </div>
+                                <div class="col-sm-6 text-secondary mt-2">
                                     <i class="bi bi-ticket-perforated text-gold me-1"></i><strong>Seats (<?= (int)$booking['total_seats'] ?>):</strong><br>
                                     <div class="d-flex flex-wrap gap-1 mt-1">
                                         <?php foreach ($booking['seats'] as $st): ?>
@@ -115,8 +120,11 @@ include __DIR__ . '/includes/header.php';
                 </div>
 
                 <div class="d-flex flex-wrap justify-content-center gap-3">
-                    <a href="<?= base_url('ticket.php?ref=' . urlencode($booking['booking_reference'])) ?>" class="btn btn-gold px-4 py-2">
-                        <i class="bi bi-qr-code"></i> View &amp; Download Digital Pass
+                    <a href="<?= base_url('backend/ticket-pdf.php?ref=' . urlencode($booking['booking_reference'])) ?>" class="btn btn-gold px-4 py-2">
+                        <i class="bi bi-file-earmark-pdf-fill"></i> Download PDF Ticket
+                    </a>
+                    <a href="<?= base_url('ticket.php?ref=' . urlencode($booking['booking_reference'])) ?>" class="btn btn-outline-gold px-4 py-2">
+                        <i class="bi bi-qr-code"></i> View &amp; Print Pass
                     </a>
                     <a href="<?= base_url('my-bookings.php') ?>" class="btn btn-outline-gold px-4 py-2">
                         <i class="bi bi-clock-history"></i> My Bookings

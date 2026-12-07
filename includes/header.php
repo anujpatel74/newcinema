@@ -19,7 +19,7 @@ $baseAttr = rtrim(base_url(), '/');
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Reserve luxury IMAX, Dolby Atmos and Premiere Recliner movie seats online at CINEMA BOOKING.">
-    <meta name="theme-color" content="#080808">
+    <meta name="theme-color" content="#07060D">
     <link rel="icon" type="image/png" href="<?= asset_url('images/cinema-favicon.png') ?>">
     <title><?= $pageTitle ?></title>
 

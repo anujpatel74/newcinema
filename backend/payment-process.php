@@ -141,17 +141,44 @@ try {
         throw new Exception('Seat reservation is no longer intact. Please re-select your seats.');
     }
 
-    // 4. Validate and process selected Academic Demo method
-    $paymentMethod = trim($_POST['payment_method'] ?? '');
-    if (!in_array($paymentMethod, ['upi', 'card', 'netbanking'], true)) {
-        throw new Exception('Please select a valid demo payment method (UPI, Card, or NetBanking).');
+    // Optional Step 4 Customer Details validation & profile update when submitted from Checkout UI
+    if (array_key_exists('customer_name', $_POST) || array_key_exists('customer_phone', $_POST)) {
+        $custName  = trim((string)($_POST['customer_name'] ?? ''));
+        $custEmail = trim((string)($_POST['customer_email'] ?? ''));
+        $custPhone = trim((string)($_POST['customer_phone'] ?? ''));
+
+        if (mb_strlen($custName) < 2) {
+            throw new Exception('Please enter customer full name (minimum 2 characters).');
+        }
+        if ($custEmail !== '' && !filter_var($custEmail, FILTER_VALIDATE_EMAIL)) {
+            throw new Exception('Please enter a valid customer email address.');
+        }
+        $phoneDigits = preg_replace('/\D/', '', $custPhone);
+        if (strlen($phoneDigits) < 10 || strlen($phoneDigits) > 15) {
+            throw new Exception('Please enter a valid 10-digit mobile number.');
+        }
+
+        $updUser = $pdo->prepare("UPDATE users SET full_name = ?, phone = ? WHERE id = ?");
+        $updUser->execute([substr($custName, 0, 120), substr($custPhone, 0, 20), $userId]);
+        $_SESSION['user_name'] = substr($custName, 0, 120);
     }
 
+    // 4. Validate and process selected Academic Demo method
+    $paymentMethod = trim($_POST['payment_method'] ?? '');
+    if (!in_array($paymentMethod, ['demo_instant', 'upi', 'card', 'netbanking'], true)) {
+        throw new Exception('Please select a valid demo payment method (Demo Confirm, UPI, Card, or NetBanking).');
+    }
+
+    $storedMethod = ($paymentMethod === 'demo_instant') ? 'demo' : $paymentMethod;
     $cardNetwork = 'Demo Payment';
     $maskedAccount = '';
     $txnPrefix = 'DEMO';
 
-    if ($paymentMethod === 'upi') {
+    if ($paymentMethod === 'demo_instant') {
+        $cardNetwork = 'Demo Checkout Simulation';
+        $maskedAccount = 'Classroom Demo';
+        $txnPrefix = 'DEMO-PASS';
+    } elseif ($paymentMethod === 'upi') {
         $upiProviderRaw = trim(preg_replace('/[\x00-\x1F\x7F]/', '', $_POST['upi_provider'] ?? 'UPI QR Demo'));
         $upiProvider = substr($upiProviderRaw !== '' ? $upiProviderRaw : 'UPI QR Demo', 0, 50);
         $upiId = trim($_POST['upi_id'] ?? '');
@@ -227,7 +254,7 @@ try {
             $transactionRef,
             null,
             null,
-            $paymentMethod,
+            $storedMethod,
             $booking['grand_total'],
             $cardNetwork,
             $maskedAccount,

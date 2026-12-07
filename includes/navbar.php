@@ -65,6 +65,12 @@ $user = current_user();
                 <li class="nav-item">
                     <a class="nav-link <?= is_active_page('my-bookings.php') ?>" href="<?= base_url('my-bookings.php') ?>">My Bookings</a>
                 </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="<?= base_url('index.php#aboutCinema') ?>">About</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="#footerContact">Contact</a>
+                </li>
             </ul>
 
             <!-- Search Bar Wrapper with Live Suggestions -->

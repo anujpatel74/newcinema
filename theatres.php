@@ -5,10 +5,12 @@
  */
 
 require_once __DIR__ . '/includes/functions.php';
+require_once __DIR__ . '/backend/movie-process.php';
 
 $pageTitle = 'Cinemas & Theatres - Select Multiplex';
 $activeCity = get_selected_city();
 $pdo = getDBConnection();
+ensure_upcoming_shows_available($pdo);
 
 $stmt = $pdo->prepare("
     SELECT t.*, c.name AS city_name, c.state AS city_state,

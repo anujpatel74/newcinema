@@ -122,6 +122,12 @@ for ($i = 0; $i < 40; $i++) {
 test_assert($ready, 'Local PHP test HTTP server started and serving /login.php');
 if (!$ready) exit(1);
 
+// Public pages smoke check (Homepage, Movies, Movie Details, Theatres, Booking)
+foreach (['/index.php', '/movies.php', '/movie-details.php?id=1', '/theatres.php', '/booking.php?movie_id=1'] as $pubPath) {
+    $pubRes = http_get($baseUrl . $pubPath, tempnam($testTmpDir, 'pub_'));
+    test_assert($pubRes['code'] === 200 && strlen($pubRes['body']) > 500, "PUBLIC: {$pubPath} renders HTTP 200");
+}
+
 function new_cookie_jar(): string {
     global $cookieFiles;
     $f = tempnam(sys_get_temp_dir(), 'cb_cookie_');
@@ -477,12 +483,18 @@ $cntPay1 = $pdo->prepare("SELECT COUNT(*) FROM payments p JOIN bookings b ON p.b
 $cntPay1->execute([$ref1]);
 test_assert((int)$cntPay1->fetchColumn() === 1, 'DEMO PAYMENT: Duplicate payment request creates zero duplicate payment rows');
 
-// Ticket generation for User A vs IDOR block for User B
+// Ticket generation for User A vs IDOR block for User B (HTML + PDF Download)
 $ticketA = http_get($baseUrl . "/ticket.php?ref={$ref1}", $userACookie);
 test_assert($ticketA['code'] === 200 && str_contains($ticketA['body'], $ref1) && str_contains($ticketA['body'], 'data:image/svg+xml;base64,'), 'BOOKING: Ticket generation renders pass with booking ref and QR SVG data URI');
 
+$pdfA = http_get($baseUrl . "/backend/ticket-pdf.php?ref={$ref1}", $userACookie);
+test_assert($pdfA['code'] === 200 && str_starts_with($pdfA['body'], '%PDF-1.4') && str_contains($pdfA['body'], $ref1), 'BOOKING: Server-side PDF ticket download returns valid %PDF-1.4 document');
+
 $ticketB = http_get($baseUrl . "/ticket.php?ref={$ref1}", $userBCookie);
 test_assert(!str_contains($ticketB['body'], $testSeats[0]['seat_code']) || str_contains($ticketB['url'], 'my-bookings.php') || str_contains($ticketB['url'], 'index.php'), 'USER: IDOR protection blocks User B from viewing User A ticket');
+
+$pdfB = http_get($baseUrl . "/backend/ticket-pdf.php?ref={$ref1}", $userBCookie);
+test_assert(!str_starts_with($pdfB['body'], '%PDF-'), 'USER: IDOR protection blocks User B from downloading User A PDF ticket');
 
 // C6. Booking Cancellation releases seats
 $cancelCsrf = extract_csrf(http_get($baseUrl . '/my-bookings.php', $userACookie)['body']);
@@ -539,6 +551,35 @@ $expPayRes = http_post($baseUrl . '/backend/payment-process.php', [
     'bank_name'         => 'SBI',
 ], $userACookie);
 test_assert($expPayRes['code'] === 410, 'BOOKING: Expired seat hold rejected on payment (HTTP 410) and seats released', 'code=' . $expPayRes['code'] . ' body=' . substr($expPayRes['body'], 0, 200));
+
+// C10. Customer Details Validation + Confirm Demo Booking (Instant Demo)
+$ref5 = lock_seat_for_user($baseUrl, $createdShowId, $testSeats[0], $userACookie);
+$payPage5 = http_get($baseUrl . '/payment.php', $userACookie);
+test_assert(str_contains($payPage5['body'], 'customerNameInput') && str_contains($payPage5['body'], 'btnDemoInstantConfirm'), 'DEMO PAYMENT: Customer details inputs and Confirm Demo Booking button rendered');
+$payCsrf5 = extract_csrf($payPage5['body']);
+
+$badCustPhone = http_post($baseUrl . '/backend/payment-process.php', [
+    'csrf_token'        => $payCsrf5,
+    'is_ajax'           => '1',
+    'booking_reference' => $ref5,
+    'payment_method'    => 'demo_instant',
+    'customer_name'     => 'Suite User A Updated',
+    'customer_email'    => $userAEmail,
+    'customer_phone'    => '123',
+], $userACookie);
+test_assert($badCustPhone['code'] === 400, 'BOOKING: Invalid customer mobile number rejected on checkout');
+
+$instOk = http_post($baseUrl . '/backend/payment-process.php', [
+    'csrf_token'        => $payCsrf5,
+    'is_ajax'           => '1',
+    'booking_reference' => $ref5,
+    'payment_method'    => 'demo_instant',
+    'customer_name'     => 'Suite User A Verified',
+    'customer_email'    => $userAEmail,
+    'customer_phone'    => '9876501234',
+], $userACookie);
+$instJson = json_decode($instOk['body'], true);
+test_assert($instOk['code'] === 200 && !empty($instJson['success']) && str_starts_with($instJson['transaction_ref'] ?? '', 'DEMO-PASS-'), 'DEMO PAYMENT: Confirm Demo Booking succeeds with DEMO-PASS-* reference and updates customer phone');
 
 echo "\n========================================\n";
 echo "TEST SUMMARY: {$passed} passed, {$failed} failed\n";

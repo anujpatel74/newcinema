@@ -66,11 +66,14 @@ include __DIR__ . '/includes/header.php';
             <i class="bi bi-arrow-left me-1"></i><?= ($isAdmin && !$isUser) ? 'Back to All Bookings' : 'Back to My Bookings' ?>
         </a>
 
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
+            <a href="<?= base_url('backend/ticket-pdf.php?ref=' . urlencode($booking['booking_reference'])) ?>" class="btn btn-gold btn-sm">
+                <i class="bi bi-file-earmark-pdf-fill me-1"></i>Download PDF
+            </a>
             <button type="button" id="btnDownloadTicket" class="btn btn-outline-gold btn-sm" data-ticket-pass="<?= htmlspecialchars(json_encode($ticketPassConfig, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, 'UTF-8') ?>" data-auto-download="<?= (!empty($_GET['download']) && $_GET['download'] === '1') ? '1' : '0' ?>">
-                <i class="bi bi-download me-1"></i>Download Pass
+                <i class="bi bi-download me-1"></i>Download PNG
             </button>
-            <button type="button" onclick="window.print()" class="btn btn-gold btn-sm">
+            <button type="button" onclick="window.print()" class="btn btn-outline-gold btn-sm">
                 <i class="bi bi-printer-fill me-1"></i>Print Ticket
             </button>
         </div>
@@ -151,6 +154,9 @@ include __DIR__ . '/includes/header.php';
                 <div class="row g-2 text-secondary fs-xs mb-3 align-items-center">
                     <div class="col-sm-6">
                         <span>Guest:</span> <strong class="text-white"><?= htmlspecialchars($booking['user_name']) ?></strong>
+                        <div class="text-secondary mt-1" style="font-size: 0.72rem;">
+                            <?= htmlspecialchars($booking['user_email'] ?? '') ?><?= !empty($booking['user_phone']) ? ' &bull; ' . htmlspecialchars($booking['user_phone']) : '' ?>
+                        </div>
                     </div>
                     <div class="col-sm-6 text-sm-end">
                         <span>Payment:</span>
@@ -170,7 +176,7 @@ include __DIR__ . '/includes/header.php';
 
                 <div class="ticket-barcode-wrap">
                     <div class="d-flex justify-content-center align-items-center gap-4">
-                        <div style="height: 48px; width: 58%; background: repeating-linear-gradient(90deg, #E7D5A5 0px, #E7D5A5 3px, transparent 3px, transparent 6px, #E7D5A5 6px, #E7D5A5 10px, transparent 10px, transparent 12px); border-radius: 2px;"></div>
+                        <div style="height: 48px; width: 58%; background: repeating-linear-gradient(90deg, #D8B4FE 0px, #D8B4FE 3px, transparent 3px, transparent 6px, #22D3EE 6px, #22D3EE 10px, transparent 10px, transparent 12px); border-radius: 2px;"></div>
                         <div class="p-1 bg-white rounded">
                             <img id="ticketQrImg" src="<?= $verifyQrUrl ?>" alt="Ticket QR Code" style="width: 58px; height: 58px; display: block;">
                         </div>

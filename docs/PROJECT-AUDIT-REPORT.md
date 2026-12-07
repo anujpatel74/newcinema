@@ -1,6 +1,6 @@
 # CINEMA BOOKING — Project Audit & Verification Report
 
-**Date:** 2026-12-05  
+**Date:** 2026-12-07  
 **Repository:** `d:\movie-ticket`  
 **Stack:** Core PHP 8.2 (`8.2.12`), MySQL 8 (`8.0.46`), Bootstrap 5.3.3, Vanilla ES6 JS, Apache / Docker (Railway)  
 
@@ -10,130 +10,53 @@
 
 | Area | Status | Summary |
 | :--- | :--- | :--- |
-| Shell Scripts (`verify.sh`, `run-checks.sh`, `docker-entrypoint.sh`) | **PASS** | Fixed CRLF line endings, literal glob tests, `grep -c` under `set -e`, `echo -e`, and unquoted `find`/Python args; `bash -n` and execution verified. |
-| PHP Syntax Lint (`php -l`) | **PASS** | 59/59 `.php` files passed with 0 errors. |
+| Shell Scripts (`verify.sh`, `run-checks.sh`, `docker-entrypoint.sh`) | **PASS** | LF line endings, syntax/portability fixes, `+x` permissions; `bash -n` exited `0` on all 3 scripts. |
+| PHP Syntax Lint (`php -l`) | **PASS** | 61/61 `.php` files passed with 0 errors. |
 | JavaScript Syntax Check (`node --check`) | **PASS** | 10/10 `.js` files passed with 0 errors. |
-| MySQL 8 Migrations (`001`–`009`) & Idempotency | **PASS** | Executed all 9 migrations on isolated MySQL `8.0.46` (`127.0.0.1:3307`), verified 16 tables, FKs, indexes, idempotency, Railway env vars, recovery, and failure handling. |
-| Automated Application Test Suite (`tests/run-tests.php`) | **PASS** | 37/37 end-to-end HTTP + MySQL assertions passed (USER, ADMIN, BOOKING, DEMO PAYMENT). |
+| MySQL 8 Migrations (`001`–`011`) & Idempotency | **PASS** | Executed all 11 migrations in order on isolated MySQL `8.0.46` (`127.0.0.1:3307`), verified 16 tables, FKs, indexes, idempotency, Railway env vars, recovery, and rolling showtimes. |
+| Automated Application Test Suite (`tests/run-tests.php`) | **PASS** | 48/48 end-to-end HTTP + MySQL assertions passed (Public pages, USER, ADMIN `anujdeva`, BOOKING, PDF ticket download, Customer Details, and DEMO PAYMENT). |
 | Concurrent Seat Booking Test (`tests/concurrent-booking-test.php`) | **PASS** | 10/10 assertions passed: 2 parallel OS processes raced on the same `(show_id, seat_id)`; 1 succeeded, 1 got `409` conflict; expired hold retry succeeded. |
 | Demo Payment Configuration Matrix | **PASS** | All 7 environment combinations verified (`production` + `ALLOW_DEMO_PAYMENT` true/false/missing + `rzp_live_*` + `rzp_test_*`). |
-| Docker Image Build & Container Runtime | **NOT TESTED** | Docker Engine / Podman / WSL is not installed on this Windows host. Static audit + `docker-entrypoint.sh` `bash -n` + `check-config.php` CLI checks passed. |
-| Live Railway Deployment & Browser E2E | **NEEDS MANUAL VERIFICATION** | Requires live Railway container deploy, MySQL plugin wiring, and real browser checkout walkthrough. |
+| Docker Image Build & Container Runtime | **NOT TESTED** | Docker Engine / Podman / WSL is not installed on this Windows host. Fixed `Dockerfile` `Zend OPcache` check; static audit & `docker-entrypoint.sh` `bash -n` passed. |
+| Live Railway Deployment & Browser E2E | **NEEDS MANUAL VERIFICATION** | Requires live Railway container deploy, MySQL wiring, and mobile/desktop browser walkthrough. |
 
 ---
 
-## 2. Problems Fixed & Files Changed
+## 2. Problems Fixed & Enhancements Applied
 
-### 2.1 Shell Scripts Fixed (`.agents/skills/gravitas/scripts/`)
-- [verify.sh](file:///d:/movie-ticket/.agents/skills/gravitas/scripts/verify.sh)
-  - Converted 308 CRLF (`\r\n`) lines to LF (`\n`) and set `+x` mode in Git index (`100755`).
-  - Replaced literal quoted globs `[ -f "*.csproj" ]`, `[ -f "*.sln" ]`, `[ -f ".eslintrc*" ]`, `[ -f "eslint.config*" ]` with `compgen -G` checks.
-  - Guarded `grep` / `grep -c` pipelines under `set -e` (`|| true`) so 0-match counts do not abort execution.
-  - Added `-e` to `echo -e "Results: ..."` for proper ANSI color output.
-- [run-checks.sh](file:///d:/movie-ticket/.agents/skills/gravitas/scripts/run-checks.sh)
-  - Converted 181 CRLF (`\r\n`) lines to LF (`\n`) and set `+x` mode in Git index (`100755`).
-  - Replaced unquoted `$(find ...)` command substitution in Python syntax check with safe `while IFS= read -r` array population (`py_files`), avoiding word-splitting and empty-arg failures under `set -euo pipefail`.
-  - Quoted `"$PYTHON_CMD"` across checks.
-- [docker-entrypoint.sh](file:///d:/movie-ticket/docker-entrypoint.sh)
-  - Set `+x` mode in Git index (`100755`), confirmed LF line endings (`0` CRLF), and verified `bash -n` exit code `0`.
+### 2.1 Rolling Showtime Availability Fix (Why Showtimes Stopped Appearing After 48h)
+- **Root Cause:** [002_seed_initial_catalog.sql](file:///d:/movie-ticket/database/migrations/002_seed_initial_catalog.sql) only seeded shows for `CURDATE()` and `CURDATE() + 1` at initial migration time. Once 48+ hours elapsed (e.g. on Railway), all seeded shows aged into the past, causing `"No Shows Available"` across movies and theatres.
+- **Fix:**
+  - Added [011_extend_upcoming_shows.sql](file:///d:/movie-ticket/database/migrations/011_extend_upcoming_shows.sql) seeding a 5-day showtime slate across Mumbai, Delhi NCR, Bengaluru, and Hyderabad (including Screen 7 for Theatre 6).
+  - Added `ensure_upcoming_shows_available()` in [backend/movie-process.php](file:///d:/movie-ticket/backend/movie-process.php) (invoked on showtime lookup and [theatres.php](file:///d:/movie-ticket/theatres.php)) with advisory locking (`GET_LOCK`) so future shows roll forward automatically only when active upcoming shows reach `0`.
 
-### 2.2 Docker Build Context Hygiene
-- [.dockerignore](file:///d:/movie-ticket/.dockerignore)
-  - Added `*.zip` exclusion alongside existing exclusions (`.git/`, `.env`, `.env.*`, `database/cinema_booking.sql`, `database/backups/`, `tests/`, `.agents/`, `docs/`) while keeping `database/migrations/` included.
+### 2.2 Complete Demo Booking Workflow, Customer Details & PDF Tickets
+- **Customer Details & Instant Demo Confirmation:**
+  - Added Step 4 Customer Details verification (`Full Name`, `Email`, `Mobile Number` prefilled from `users` and validated client/server-side) and prominent **Confirm Demo Booking** (`payment_method=demo_instant`, `DEMO-PASS-*` txn ref) in [payment.php](file:///d:/movie-ticket/payment.php), [assets/js/payment.js](file:///d:/movie-ticket/assets/js/payment.js), and [backend/payment-process.php](file:///d:/movie-ticket/backend/payment-process.php), while preserving Demo UPI, Card + OTP (`123456`), NetBanking, and Razorpay HMAC verification.
+- **Zero-Dependency Server-Side PDF Ticket Download:**
+  - Added [includes/pdf-generator.php](file:///d:/movie-ticket/includes/pdf-generator.php) and [backend/ticket-pdf.php](file:///d:/movie-ticket/backend/ticket-pdf.php) generating A4 `%PDF-1.4` boarding passes (`CINEMA-TICKET-<REF>.pdf`) with strict login & ownership/IDOR checks.
+  - Wired **Download PDF** alongside **Download PNG** and **Print Ticket** in [ticket.php](file:///d:/movie-ticket/ticket.php), [confirmation.php](file:///d:/movie-ticket/confirmation.php), and [my-bookings.php](file:///d:/movie-ticket/my-bookings.php).
 
-### 2.3 Automated & Concurrent Test Suite Added
-- [tests/run-tests.php](file:///d:/movie-ticket/tests/run-tests.php) — Real HTTP + MySQL 8 end-to-end test suite launching an isolated `php -S 127.0.0.1:<port> router.php` server against a temporary test database.
-- [tests/concurrent-booking-test.php](file:///d:/movie-ticket/tests/concurrent-booking-test.php) — Multi-process concurrency race and expired-hold retry test.
-- [tests/concurrent-worker.php](file:///d:/movie-ticket/tests/concurrent-worker.php) — Barrier-synchronized worker process executing transactional `SELECT ... FOR UPDATE` seat locking.
+### 2.3 Mobile & Admin Responsiveness (`320px`, `375px`, `425px`, Tablet, Desktop)
+- Updated [assets/css/responsive.css](file:///d:/movie-ticket/assets/css/responsive.css) with `@media (max-width: 425px)` and `@media (max-width: 359.98px)` rules (navbar fit, payment tab grid, UPI form stacking, date pill horizontal scroll, seat sizing down to `20px`, zero horizontal page overflow).
+- Updated [assets/css/admin.css](file:///d:/movie-ticket/assets/css/admin.css) with `@media (max-width: 575.98px)` and `@media (max-width: 375px)` rules for admin topbar, stat cards, and horizontally scrollable tables.
 
-### 2.4 Git Working Tree Review (Preserved, Not Auto-Committed)
-- **9 Deleted Files Reviewed:** `assets/images/Harry Potter And The Gobet Of Fire.jpg`, `assets/images/Jumanji Next Level (1).jpg`, `assets/images/deadpool3_bg.jpg`, `assets/images/dune2_bg.jpg`, `assets/images/qr-live.png`, `assets/images/qr-wifi.png`, `assets/images/qr_mobile_8000.svg`, `assets/images/qr_mobile_xampp.svg`, `assets/posters/avatar3.jpg`. Verified that all 42 active poster/backdrop paths referenced by `002_seed_initial_catalog.sql` and `004_catalog_constraints_and_trailers.sql` exist on disk and none of the 9 deleted files are referenced anywhere in the codebase.
-- **Database Backup Preserved Locally, Excluded from Deployment Artifacts:** `database/backups/backup_cinema_booking_20261204_215714.sql` remains ignored by `.gitignore`, `.dockerignore`, and excluded from the clean distribution ZIP.
+### 2.4 Railway Dockerfile, Admin Credentials & Shell Scripts
+- Updated [Dockerfile](file:///d:/movie-ticket/Dockerfile#L30) OPcache verification from `'opcache'` to `'Zend OPcache'` while keeping `opcache` in `docker-php-ext-install`.
+- Added [010_seed_default_admin.sql](file:///d:/movie-ticket/database/migrations/010_seed_default_admin.sql) and updated [database/cinema_booking.sql](file:///d:/movie-ticket/database/cinema_booking.sql) so superadmin `anujdeva` (`10juneanuj` bcrypt-hashed) is available automatically on Railway/Docker migrations and local SQL imports.
+- Fixed CRLF line endings, glob tests, `grep -c` under `set -e`, `echo -e`, and Python `find` quoting in [verify.sh](file:///d:/movie-ticket/.agents/skills/gravitas/scripts/verify.sh) and [run-checks.sh](file:///d:/movie-ticket/.agents/skills/gravitas/scripts/run-checks.sh).
+- Added `*.zip` exclusion in [.dockerignore](file:///d:/movie-ticket/.dockerignore).
 
 ---
 
-## 3. Tests Executed & Actual Results
+## 3. Latest Test Execution Results (Isolated MySQL `8.0.46`)
 
-### 3.1 Syntax & Shell Checks — **PASS**
-- **PHP Lint (`php -l`):** `59` `.php` files checked, `0` failures.
-- **JS Syntax (`node --check`):** `10` `.js` files checked, `0` failures.
-- **Bash Syntax (`bash -n`):**
-  - `.agents/skills/gravitas/scripts/verify.sh` -> exit `0` (`0` CRLF lines)
-  - `.agents/skills/gravitas/scripts/run-checks.sh` -> exit `0` (`0` CRLF lines)
-  - `docker-entrypoint.sh` -> exit `0` (`0` CRLF lines)
-- **Gravitas Execution:**
-  - `./.agents/skills/gravitas/scripts/run-checks.sh .` -> exit `0` (`=== All checks passed ===`)
-  - `./.agents/skills/gravitas/scripts/verify.sh` -> exit `1` (`VERDICT: UNKNOWN — language not identified`, expected for PHP repo)
-
-### 3.2 MySQL 8 Complete Testing (Isolated `mysqld 8.0.46` on `127.0.0.1:3307`) — **PASS**
-- **Fresh Migration Run (`php database/migrate.php`):** Executed all 9 migrations (`001` through `009`) in order on `cinema_test_mig` using non-root user `railway_test` with special-character password.
-- **Schema Verification:** Verified all 16 tables (`admins`, `booking_seats`, `bookings`, `cities`, `migrations`, `movies`, `payment_reconciliation_log`, `payment_refund_history`, `payment_refunds`, `payments`, `razorpay_webhook_events`, `screens`, `seats`, `shows`, `theatres`, `users`), foreign keys (`RESTRICT` on `bookings`, `payments`, `payment_refunds`, `payment_refund_history`, `shows`; `CASCADE` on `booking_seats`, `screens`, `seats`, `theatres`), and unique/composite indexes (`uq_show_seat_booked`, `uq_payments_rzp_payment_id`, etc.).
-- **Idempotency (`php database/migrate.php` 2nd run):** Exited `0` (`[MIGRATE] Database is already up to date and verified (11/11 core tables intact).`).
-- **Status (`php database/migrate.php status`):** Exited `0` (all 9 `Applied`, `Missing baseline tables: None (All 11 present)`).
-- **Railway Env Vars Verified:** Tested `MYSQLHOST`/`MYSQL_*`, `MYSQL_URL` (with URL-encoded special chars), `DATABASE_URL`, `DB_*`, and fail-closed exit `1` on missing production DB config via `database/check-config.php`.
-- **Recovery & Failure Handling:**
-  - False-applied `001` in empty DB `cinema_test_mig_fail`: `migrate.php status` flagged `FALSE-APPLIED` (exit `1`), then `migrate.php` recovered and applied all 9 migrations (exit `0`).
-  - Duplicate `razorpay_payment_id` before `005` in `cinema_test_mig_dup`: `005` aborted with exit `1` and printed `[RECONCILIATION REPORT]` preserving duplicate rows untouched.
-
-### 3.3 Automated End-to-End Application Test Suite (`tests/run-tests.php`) — **PASS (37/37)**
-Executed against isolated `cinema_test_suite` on MySQL `8.0.46` (`127.0.0.1:3307`):
-- **USER:** CSRF token on `register.php`, registration with `password_hash()`, authenticated `my-bookings.php`, CSRF-protected `logout.php` session invalidation, wrong-password rejection, valid login, anonymous access redirect, IDOR prevention (`User B` blocked from `User A` ticket).
-- **ADMIN:** Unauthenticated `/admin/index.php` redirect, customer session blocked from `/admin/index.php`, invalid password rejection, valid `superadmin` login, RBAC (`manager` blocked from `admin/users.php`), Movie creation, Theatre creation, Show creation.
-- **BOOKING:** `seats.php` load, `backend/seat-process.php?action=get_booked_seats` JSON, seat lock (`CNM-*`), duplicate hold prevention by second user, expired hold rejection (`HTTP 410`) and seat release, ticket rendering with QR SVG data URI, cancellation setting `booking_status='cancelled'` and releasing `booking_seats`.
-- **DEMO PAYMENT:** Invalid OTP (`999999`) rejected (`HTTP 400`), invalid UPI VPA rejected (`HTTP 400`), fake Razorpay verification with `DEMO-UPI-*` rejected (`HTTP 400`), forged HMAC signature rejected (`HTTP 400`), UPI success (`DEMO-UPI-*`), Card success (`DEMO-VISA-*` with OTP `123456`), NetBanking success (`DEMO-NB-*`), `razorpay_payment_id IS NULL` verification, duplicate payment idempotency (zero duplicate payment rows).
-
-### 3.4 Concurrent Seat Booking Test (`tests/concurrent-booking-test.php`) — **PASS (10/10)**
-- Spawned two simultaneous PHP worker processes (`Worker A`, `Worker B`) synchronized via microsecond barrier on the exact same `(show_id, seat_id)`:
-  - Exactly 1 worker succeeded (`code: 200`); the other received `code: 409` (`Concurrent seat conflict: seat already reserved by another transaction.`).
-  - Verified `booking_seats` contained exactly `1` row (zero duplicate bookings).
-- Expired hold retry: Expired winning hold (`expires_at = NOW() - 2m`), retried as losing user -> succeeded (`code: 200`), and prior booking transitioned to `booking_status = 'expired'`.
-
-### 3.5 Demo Payment Configuration Matrix — **PASS (7/7)**
-Verified directly against [config/razorpay.php](file:///d:/movie-ticket/config/razorpay.php):
-1. `APP_ENV=production`, `ALLOW_DEMO_PAYMENT=true`, no keys -> `demo_enabled=true`
-2. `APP_ENV=production`, `ALLOW_DEMO_PAYMENT=false`, no keys -> `demo_enabled=false`
-3. `APP_ENV=production`, missing `ALLOW_DEMO_PAYMENT` -> `demo_enabled=false`
-4. `APP_ENV=production`, `rzp_live_*` + `ALLOW_DEMO_PAYMENT=true` -> `rzp_live=true`, `demo_enabled=false`
-5. `APP_ENV=production`, `rzp_test_*` + `ALLOW_DEMO_PAYMENT=true` -> `rzp_test=true`, `demo_enabled=true`
-6. `APP_ENV=production`, `rzp_test_*` + `ALLOW_DEMO_PAYMENT=false` -> `rzp_test=true`, `demo_enabled=false`
-7. `APP_ENV=production`, `rzp_test_*` + missing `ALLOW_DEMO_PAYMENT` -> `rzp_test=true`, `demo_enabled=false`
-
-### 3.6 Docker Build & Runtime — **NOT TESTED**
-- **Reason:** Neither Docker Engine, Podman, nor WSL is installed on this Windows host.
-- **Static & Entrypoint Verification Completed:** Audited `Dockerfile` (`php:8.2-apache`, required extensions `pdo`, `pdo_mysql`, `mysqli`, `curl`, `mbstring`, `opcache`, `mpm_prefork` single-MPM fix, `apache2ctl configtest`, `EXPOSE 80`), `docker-entrypoint.sh` (`bash -n` exit `0`, dynamic `PORT`, `check-config.php`, 15-attempt migration loop), and `database/check-config.php` missing-var failure (`exit 1`). Actual container build and Apache runtime **MUST** be executed on a Docker-enabled host or Railway.
-
----
-
-## 4. Exact Test Commands
-
-```powershell
-# 1. PHP & JS Syntax Checks
-Get-ChildItem -Recurse -Filter *.php | ForEach-Object { php -l $_.FullName }
-Get-ChildItem -Recurse -Filter *.js  | ForEach-Object { node --check $_.FullName }
-
-# 2. Shell Script Syntax & Gravitas Checks (Git Bash)
-bash -n .agents/skills/gravitas/scripts/verify.sh
-bash -n .agents/skills/gravitas/scripts/run-checks.sh
-bash -n docker-entrypoint.sh
-./.agents/skills/gravitas/scripts/run-checks.sh .
-
-# 3. MySQL 8 Migrations & Automated Test Suite (Isolated Test DB)
-$env:MYSQLHOST='127.0.0.1'; $env:MYSQLPORT='3307'; $env:MYSQLDATABASE='cinema_test_suite'; $env:MYSQLUSER='root'; $env:MYSQLPASSWORD=''
-php database/check-config.php
-php database/migrate.php
-php database/migrate.php status
-php tests/run-tests.php
-php tests/concurrent-booking-test.php
-
-# 4. Docker Build & Runtime (Run on a Docker-enabled host)
-docker build -t cinema-booking:verify .
-docker run --rm -e PORT=8080 -e APP_ENV=production -e MYSQLHOST=<host> -e MYSQLPORT=3306 -e MYSQLDATABASE=<db> -e MYSQLUSER=<user> -e MYSQLPASSWORD=<pass> -e ALLOW_DEMO_PAYMENT=true -p 8080:8080 cinema-booking:verify
-```
-
----
-
-## 5. Remaining Limitations & Manual Verification
-
-1. **Docker Build & Container Runtime (`NOT TESTED`):** Needs execution on a machine with Docker Desktop / Linux Docker Engine or directly via Railway's Dockerfile builder.
-2. **Live Railway Deployment & Browser Checkout (`NEEDS MANUAL VERIFICATION`):** Verify live Railway MySQL service connection, HTTPS `APP_URL`, Razorpay Checkout.js modal flow (if live/test keys are configured), and Demo Payment UI flow in a real browser.
-3. **External TMDB & SMTP Delivery (`NEEDS MANUAL VERIFICATION`):** Live external API calls to TMDB (`config/tmdb.php`) and SMTP email delivery (`includes/mailer.php`) depend on external credentials and network access not exercised in offline tests.
+- **PHP Syntax Lint (`php -l`):** `61/61` files passed (`0` failures).
+- **JS Syntax Check (`node --check`):** `10/10` files passed (`0` failures).
+- **Shell Script Syntax (`bash -n`):** `3/3` scripts passed (`verify.sh`, `run-checks.sh`, `docker-entrypoint.sh`).
+- **Migrations (`php database/migrate.php`):** `11/11` migrations (`001`–`011`) applied cleanly; 2nd run idempotent (`exit 0`); `status` reports all `Applied`, `Missing baseline tables: None (All 11 present)`.
+- **Rolling Showtimes Recovery Test:** Moved all `shows` 10 days into past -> `get_movie_show_dates(1)` automatically generated `4` upcoming dates starting current date (`ROLLED_DATES=4`).
+- **Automated Application Suite (`php tests/run-tests.php`):** **48/48 passed** (`SUITE_EXIT=0`), covering homepage/public pages, USER auth/IDOR/PDF-IDOR, ADMIN RBAC + `anujdeva` login + CRUD, BOOKING seat lock/expiry/cancel/PDF/HTML pass, Customer Details validation, Instant Demo Confirm (`DEMO-PASS-*`), UPI/Card/NetBanking Demo, and Razorpay `DEMO*`/HMAC rejection.
+- **Concurrent Booking Test (`php tests/concurrent-booking-test.php`):** **10/10 passed** (`CONC_EXIT=0`).
+- **Docker Build & Runtime:** **NOT TESTED** (Docker Engine not installed on Windows host).
+- **Railway Production Deploy & Live Browser Walkthrough:** **NEEDS MANUAL VERIFICATION**.

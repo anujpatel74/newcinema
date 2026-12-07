@@ -136,8 +136,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     datasets: [{
                         label: 'Confirmed Revenue (INR)',
                         data: chartValues,
-                        backgroundColor: 'rgba(201, 164, 92, 0.72)',
-                        borderColor: '#E7D5A5',
+                        backgroundColor: 'rgba(168, 85, 247, 0.72)',
+                        borderColor: '#D8B4FE',
                         borderWidth: 1,
                         borderRadius: 6
                     }]

@@ -25,6 +25,13 @@ if ($timeRemaining <= 0) {
 
 $pageTitle = 'Checkout - ' . $checkout['movie_title'];
 $user = current_user();
+$pdo = getDBConnection();
+$uDetailStmt = $pdo->prepare("SELECT full_name, email, phone FROM users WHERE id = ? LIMIT 1");
+$uDetailStmt->execute([(int)($_SESSION['user_id'] ?? 0)]);
+$uDetail = $uDetailStmt->fetch() ?: [];
+$custName  = (string)($uDetail['full_name'] ?? ($user['full_name'] ?? ''));
+$custEmail = (string)($uDetail['email'] ?? ($user['email'] ?? ''));
+$custPhone = (string)($uDetail['phone'] ?? '');
 
 $orderId = (string)($checkout['razorpay_order_id'] ?? '');
 $razorpayConfigured = razorpay_is_configured();
@@ -132,6 +139,28 @@ include __DIR__ . '/includes/header.php';
                     </div>
                 </div>
 
+                <!-- Step 4: Customer Details Verification -->
+                <div class="mb-4 pb-4 border-bottom border-secondary border-opacity-25">
+                    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                        <h6 class="text-white fw-bold m-0"><i class="bi bi-person-vcard text-gold me-2"></i>Customer Details</h6>
+                        <span class="badge-gold-soft fs-xs">Ticket &amp; Confirmation Recipient</span>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-md-4">
+                            <label for="customerNameInput" class="form-label text-secondary fs-xs mb-1">Full Name</label>
+                            <input type="text" id="customerNameInput" class="form-control cinematic-input form-control-sm" value="<?= htmlspecialchars($custName) ?>" placeholder="Full Name" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="customerEmailInput" class="form-label text-secondary fs-xs mb-1">Email Address</label>
+                            <input type="email" id="customerEmailInput" class="form-control cinematic-input form-control-sm" value="<?= htmlspecialchars($custEmail) ?>" placeholder="email@example.com" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="customerPhoneInput" class="form-label text-secondary fs-xs mb-1">Mobile Number</label>
+                            <input type="tel" id="customerPhoneInput" class="form-control cinematic-input form-control-sm" value="<?= htmlspecialchars($custPhone) ?>" placeholder="+91 9876543210" required>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Payment Status Messages -->
                 <div id="paymentAlertArea"></div>
 
@@ -152,6 +181,22 @@ include __DIR__ . '/includes/header.php';
                     </div>
                     <?php endif; ?>
                 </div>
+
+                <?php if ($demoEnabled): ?>
+                <!-- Instant Classroom Demo Confirmation Box -->
+                <div class="p-3 rounded-2 mb-3 bg-surface border border-warning border-opacity-50 d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3">
+                    <div>
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            <span class="badge bg-warning bg-opacity-25 text-warning border border-warning border-opacity-50 fs-xs">DEMO PAYMENT MODE</span>
+                            <strong class="text-white small">Academic Viva Instant Checkout</strong>
+                        </div>
+                        <p class="text-secondary fs-xs mb-0">No real money transaction. Saves booking directly to MySQL and generates your ticket.</p>
+                    </div>
+                    <button type="button" id="btnDemoInstantConfirm" class="btn btn-gold btn-sm px-3 py-2 fw-bold flex-shrink-0">
+                        <i class="bi bi-check2-circle me-1"></i>Confirm Demo Booking
+                    </button>
+                </div>
+                <?php endif; ?>
 
                 <!-- Payment Channel Tabs -->
                 <div class="mb-3">

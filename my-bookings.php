@@ -71,7 +71,7 @@ include __DIR__ . '/includes/header.php';
     <div class="p-4 rounded-3 mb-4 bg-card-surface border border-secondary border-opacity-25">
         <div class="row align-items-center g-3">
             <div class="col-md-7 d-flex align-items-center gap-3">
-                <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0" style="width: 58px; height: 58px; background: linear-gradient(135deg, #E5C77E 0%, #C69B45 100%); color: #080808; font-size: 1.35rem;">
+                <div class="rounded-circle d-flex align-items-center justify-content-center fw-bold flex-shrink-0" style="width: 58px; height: 58px; background: linear-gradient(135deg, #A855F7 0%, #EC4899 100%); color: #FFFFFF; font-size: 1.35rem; box-shadow: 0 0 18px rgba(168, 85, 247, 0.35);">
                     <?= strtoupper(substr($userRecord['full_name'] ?? 'U', 0, 1)) ?>
                 </div>
                 <div>
@@ -218,11 +218,11 @@ include __DIR__ . '/includes/header.php';
                             <div class="col-md-3 text-md-end text-start pt-2 pt-md-0 border-top border-md-top-0 border-secondary border-opacity-25">
                                 <div class="d-flex flex-md-column gap-2 justify-content-md-end justify-content-start">
                                     <?php if ($isConfirmed): ?>
-                                        <a href="<?= base_url('ticket.php?ref=' . urlencode($b['booking_reference']) . '&download=1') ?>" class="btn btn-sm btn-gold px-3">
-                                            <i class="bi bi-download me-1"></i>Download Ticket
+                                        <a href="<?= base_url('backend/ticket-pdf.php?ref=' . urlencode($b['booking_reference'])) ?>" class="btn btn-sm btn-gold px-3">
+                                            <i class="bi bi-file-earmark-pdf-fill me-1"></i>Download PDF
                                         </a>
                                         <a href="<?= base_url('ticket.php?ref=' . urlencode($b['booking_reference'])) ?>" class="btn btn-sm btn-outline-gold px-3">
-                                            <i class="bi bi-qr-code me-1"></i>View Pass
+                                            <i class="bi bi-qr-code me-1"></i>View / Print Pass
                                         </a>
                                     <?php endif; ?>
 

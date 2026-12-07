@@ -3,6 +3,19 @@
  * Clean scaling across Desktop (1440px), Laptop (1366px), Tablet (768px) & Mobile (360px-390px)
  */
 
+/* Compact desktop laptops (992px - 1199px) navbar fit */
+@media (min-width: 992px) and (max-width: 1199.98px) {
+    .nav-search-wrapper {
+        min-width: 155px;
+        max-width: 195px;
+    }
+
+    .cinematic-navbar .nav-link {
+        font-size: 0.81rem;
+        padding: 7px 8px !important;
+    }
+}
+
 /* Medium devices / Tablets (< 992px) */
 @media (max-width: 991.98px) {
     .cinematic-navbar .navbar-collapse {
@@ -212,6 +225,149 @@
 
     .trending-slide-item {
         flex: 0 0 162px;
+    }
+
+    .date-selector-wrap {
+        max-width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        flex-wrap: nowrap;
+        padding-bottom: 6px;
+    }
+
+    .date-pill {
+        flex: 0 0 auto;
+    }
+}
+
+/* Narrow mobile viewports (<= 425px, e.g. 375px / 425px phones) */
+@media (max-width: 425px) {
+    html,
+    body.cinematic-body {
+        max-width: 100%;
+        overflow-x: hidden;
+    }
+
+    .cinematic-navbar .container {
+        padding-left: 10px;
+        padding-right: 10px;
+    }
+
+    .hero-showcase {
+        height: auto;
+        min-height: 470px;
+    }
+
+    .hero-title {
+        font-size: 1.55rem;
+    }
+
+    .hero-actions .btn,
+    .btn-gold,
+    .btn-outline-gold {
+        min-height: 40px;
+    }
+
+    .indian-pay-nav {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 6px;
+    }
+
+    .indian-pay-tab {
+        width: 100%;
+        justify-content: center;
+        text-align: center;
+        padding: 8px 6px;
+        font-size: 0.74rem;
+    }
+
+    #upiDemoForm .input-group {
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    #upiDemoForm .input-group > .input-group-text {
+        display: none;
+    }
+
+    #upiDemoForm .input-group > .form-control,
+    #upiDemoForm .input-group > .btn {
+        width: 100%;
+        border-radius: 6px !important;
+        margin-left: 0 !important;
+    }
+
+    .ticket-body {
+        padding: 16px 14px;
+    }
+
+    .ticket-barcode-wrap .d-flex {
+        flex-direction: column;
+        gap: 12px !important;
+    }
+
+    .ticket-barcode-wrap .d-flex > div:first-child {
+        width: 100% !important;
+        height: 32px !important;
+    }
+}
+
+/* Ultra-compact mobile viewports (<= 359.98px, e.g. 320px iPhone SE / old Android) */
+@media (max-width: 359.98px) {
+    .brand-logo-img {
+        height: 25px;
+    }
+
+    .navbar-brand {
+        margin-right: 6px !important;
+    }
+
+    .btn-city {
+        padding: 4px 8px;
+        font-size: 0.72rem;
+    }
+
+    .hero-title {
+        font-size: 1.38rem;
+    }
+
+    .movie-card-content {
+        padding: 8px;
+    }
+
+    .movie-title {
+        font-size: 0.8rem;
+    }
+
+    .btn-book-card,
+    .btn-details-card {
+        font-size: 0.68rem;
+        padding: 6px 6px;
+        min-height: 36px;
+    }
+
+    .seat {
+        width: 20px;
+        height: 20px;
+        font-size: 0.54rem;
+    }
+
+    .seat.recliner {
+        width: 21px;
+    }
+
+    .row-label {
+        width: 12px;
+        font-size: 0.58rem;
+    }
+
+    .cinema-ticket {
+        border-radius: 10px;
+    }
+
+    .ticket-header {
+        padding: 12px 14px;
     }
 }
 

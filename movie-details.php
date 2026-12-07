@@ -131,6 +131,27 @@ include __DIR__ . '/includes/header.php';
         </div>
     </div>
 
+    <!-- Official Trailer Showcase Section -->
+    <?php
+    $inlineYtId = '';
+    if (!empty($movie['trailer_url']) && preg_match('/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/))([A-Za-z0-9_-]{11})/', (string)$movie['trailer_url'], $ytM)) {
+        $inlineYtId = $ytM[1];
+    }
+    ?>
+    <?php if ($inlineYtId !== ''): ?>
+        <div class="mb-5">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h3 class="section-heading-editorial m-0">Official Trailer</h3>
+                <button type="button" class="btn btn-sm btn-outline-gold" data-bs-toggle="modal" data-bs-target="#trailerModal" data-movie-title="<?= htmlspecialchars($movie['title']) ?>" data-trailer-url="<?= htmlspecialchars($movie['trailer_url']) ?>">
+                    <i class="bi bi-arrows-fullscreen text-gold me-1"></i>Theater View
+                </button>
+            </div>
+            <div class="ratio ratio-21x9 rounded-3 overflow-hidden border border-gold bg-surface" style="max-height: 360px; box-shadow: 0 18px 42px rgba(0,0,0,0.65);">
+                <iframe src="https://www.youtube.com/embed/<?= htmlspecialchars($inlineYtId) ?>?rel=0" title="<?= htmlspecialchars($movie['title']) ?> Official Trailer" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+            </div>
+        </div>
+    <?php endif; ?>
+
     <!-- Cast & Crew Section (Rendered only when API/DB cast data exists) -->
     <?php if (!empty($movie['cast'])): ?>
         <div class="mb-5">

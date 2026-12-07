@@ -4,21 +4,21 @@
  */
 
 :root {
-    --admin-bg: #080808;
-    --admin-sidebar: #121214;
-    --admin-card: #151518;
-    --admin-elevated: #1E1E24;
-    --admin-border: #2B2B30;
-    --admin-border-light: #3A3A42;
+    --admin-bg: #07060D;
+    --admin-sidebar: #100B1E;
+    --admin-card: #161028;
+    --admin-elevated: #241B40;
+    --admin-border: #2A2044;
+    --admin-border-light: #3D3063;
 
-    --admin-accent: #C69B45;
-    --admin-accent-hover: #AE8535;
-    --admin-accent-light: #E5C77E;
-    --admin-accent-subtle: rgba(198, 155, 69, 0.13);
+    --admin-accent: #A855F7;
+    --admin-accent-hover: #9333EA;
+    --admin-accent-light: #D8B4FE;
+    --admin-accent-subtle: rgba(168, 85, 247, 0.15);
 
-    --text-primary: #FFFFFF;
-    --text-secondary: #B4B4BC;
-    --text-muted: #767680;
+    --text-primary: #F8F7FC;
+    --text-secondary: #C4BBD9;
+    --text-muted: #8C82A8;
 
     --font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -41,17 +41,18 @@ body.admin-body {
 /* Gold Buttons for Admin */
 .btn-admin-gold,
 .btn-cinematic-gradient {
-    background: linear-gradient(135deg, #D5B36D 0%, #B89146 100%) !important;
-    color: #090B10 !important;
-    border: 1px solid rgba(231, 213, 165, 0.35) !important;
+    background: linear-gradient(135deg, #A855F7 0%, #7C3AED 55%, #EC4899 100%) !important;
+    color: #FFFFFF !important;
+    border: 1px solid rgba(216, 180, 254, 0.42) !important;
     font-weight: 700;
     transition: var(--transition-fast);
 }
 
 .btn-admin-gold:hover,
 .btn-cinematic-gradient:hover {
-    background: linear-gradient(135deg, #E2C587 0%, #C9A45C 100%) !important;
-    color: #090B10 !important;
+    background: linear-gradient(135deg, #C084FC 0%, #9333EA 55%, #F472B6 100%) !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 0 18px rgba(168, 85, 247, 0.35);
 }
 
 .cinematic-input {
@@ -307,17 +308,20 @@ body.admin-body {
 .admin-pagination .page-item.active .page-link {
     background: var(--admin-accent);
     border-color: var(--admin-accent);
-    color: #090B10;
+    color: #FFFFFF;
     font-weight: 700;
 }
 
 .badge-gold-pill {
     background: var(--admin-accent-subtle);
-    border: 1px solid rgba(201, 164, 92, 0.35);
+    border: 1px solid rgba(192, 132, 252, 0.38);
     color: var(--admin-accent-light);
 }
 
 @media (max-width: 991.98px) {
+    body.admin-body {
+        overflow-x: hidden;
+    }
     .admin-sidebar {
         transform: translateX(-100%);
     }
@@ -326,8 +330,50 @@ body.admin-body {
     }
     .admin-main-wrapper {
         margin-left: 0;
+        width: 100%;
     }
     .admin-content {
         padding: 16px;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .admin-topbar {
+        padding: 0 12px;
+        height: 58px;
+    }
+    .admin-content {
+        padding: 12px 10px;
+    }
+    .admin-stat-card {
+        padding: 14px;
+        gap: 10px;
+    }
+    .stat-val {
+        font-size: 1.25rem;
+    }
+    .stat-icon-wrap {
+        width: 40px;
+        height: 40px;
+        font-size: 1.1rem;
+    }
+    .admin-card-header {
+        padding: 12px 14px;
+    }
+    .admin-table th,
+    .admin-table td {
+        padding: 10px 10px;
+        font-size: 0.78rem;
+        white-space: nowrap;
+    }
+}
+
+@media (max-width: 375px) {
+    .admin-topbar .btn-sm {
+        padding: 4px 8px;
+        font-size: 0.75rem;
+    }
+    .admin-content h2 {
+        font-size: 1.2rem;
     }
 }

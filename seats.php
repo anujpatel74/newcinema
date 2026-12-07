@@ -211,7 +211,15 @@ include __DIR__ . '/includes/header.php';
                 <div class="seat-legend">
                     <div class="legend-item">
                         <div class="legend-box legend-available"></div>
-                        <span>Available</span>
+                        <span>Standard</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-box legend-premium"></div>
+                        <span>Executive</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-box legend-recliner"></div>
+                        <span>VIP Recliner</span>
                     </div>
                     <div class="legend-item">
                         <div class="legend-box legend-selected"></div>
@@ -219,11 +227,7 @@ include __DIR__ . '/includes/header.php';
                     </div>
                     <div class="legend-item">
                         <div class="legend-box legend-booked"></div>
-                        <span>Reserved / Sold</span>
-                    </div>
-                    <div class="legend-item">
-                        <span class="badge-gold-soft fs-xs">Gold Trim</span>
-                        <span>Recliner Class</span>
+                        <span>Sold / Held</span>
                     </div>
                 </div>
             </div>

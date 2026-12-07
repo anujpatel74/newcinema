@@ -5,6 +5,85 @@
 
 require_once __DIR__ . '/../includes/functions.php';
 
+/**
+ * Ensures active future showtimes exist if all seeded shows have aged into the past.
+ * Runs as a fast no-op whenever at least one active upcoming show already exists.
+ */
+function ensure_upcoming_shows_available(?PDO $pdo = null): void {
+    static $checked = false;
+    if ($checked) {
+        return;
+    }
+    $checked = true;
+
+    $pdo = $pdo ?: getDBConnection();
+    try {
+        $activeCount = (int)$pdo->query("
+            SELECT COUNT(*) FROM shows s
+            JOIN movies m ON s.movie_id = m.id
+            JOIN theatres t ON s.theatre_id = t.id
+            JOIN screens sc ON s.screen_id = sc.id
+            WHERE s.status = 'active'
+              AND t.is_active = 1
+              AND sc.is_active = 1
+              AND m.status = 'now_showing'
+              AND CONCAT(s.show_date, ' ', s.show_time) >= NOW()
+        ")->fetchColumn();
+
+        if ($activeCount > 0) {
+            return;
+        }
+
+        // Prevent duplicate generation under concurrent traffic
+        $lock = $pdo->query("SELECT GET_LOCK('cinema_roll_shows_lock', 2)")->fetchColumn();
+        if ((int)$lock !== 1) {
+            return;
+        }
+
+        try {
+            $movies = $pdo->query("SELECT id FROM movies WHERE status = 'now_showing' ORDER BY is_featured DESC, rating DESC, id ASC LIMIT 6")->fetchAll(PDO::FETCH_COLUMN);
+            $screens = $pdo->query("
+                SELECT sc.id AS screen_id, sc.theatre_id
+                FROM screens sc
+                JOIN theatres t ON sc.theatre_id = t.id
+                WHERE sc.is_active = 1 AND t.is_active = 1
+                ORDER BY t.city_id ASC, sc.id ASC
+            ")->fetchAll();
+
+            if (empty($movies) || empty($screens)) {
+                return;
+            }
+
+            $slots = ['11:30:00', '15:45:00', '19:30:00', '22:15:00'];
+            $checkStmt = $pdo->prepare("SELECT id FROM shows WHERE screen_id = ? AND show_date = ? AND show_time = ? LIMIT 1");
+            $insStmt = $pdo->prepare("
+                INSERT INTO shows (movie_id, theatre_id, screen_id, show_date, show_time, regular_price, premium_price, recliner_price, status)
+                VALUES (?, ?, ?, ?, ?, 240.00, 340.00, 500.00, 'active')
+            ");
+
+            for ($day = 0; $day <= 3; $day++) {
+                $targetDate = date('Y-m-d', strtotime("+{$day} days"));
+                foreach ($screens as $sIdx => $sc) {
+                    foreach ($slots as $slotIdx => $timeStr) {
+                        if ($day === 0 && strtotime("{$targetDate} {$timeStr}") <= time()) {
+                            continue;
+                        }
+                        $movieId = (int)$movies[($sIdx + $slotIdx + $day) % count($movies)];
+                        $checkStmt->execute([(int)$sc['screen_id'], $targetDate, $timeStr]);
+                        if (!$checkStmt->fetchColumn()) {
+                            $insStmt->execute([$movieId, (int)$sc['theatre_id'], (int)$sc['screen_id'], $targetDate, $timeStr]);
+                        }
+                    }
+                }
+            }
+        } finally {
+            $pdo->query("SELECT RELEASE_LOCK('cinema_roll_shows_lock')");
+        }
+    } catch (Throwable $e) {
+        error_log('Auto showtime roll check failed: ' . $e->getMessage());
+    }
+}
+
 function get_featured_movies(): array {
     $pdo = getDBConnection();
     $stmt = $pdo->query("SELECT * FROM movies WHERE is_featured = 1 AND status = 'now_showing' ORDER BY rating DESC LIMIT 5");
@@ -94,6 +173,7 @@ function get_movie_by_id_or_slug($identifier): ?array {
  */
 function get_movie_show_dates(int $movieId): array {
     $pdo = getDBConnection();
+    ensure_upcoming_shows_available($pdo);
     $stmt = $pdo->prepare("
         SELECT DISTINCT s.show_date 
         FROM shows s
@@ -119,6 +199,7 @@ function get_movie_show_dates(int $movieId): array {
  */
 function get_movie_theatre_shows(int $movieId, string $showDate, ?int $cityId = null): array {
     $pdo = getDBConnection();
+    ensure_upcoming_shows_available($pdo);
     
     $sql = "
         SELECT s.*, 

@@ -103,7 +103,7 @@ include __DIR__ . '/includes/header.php';
                             <div class="hero-actions d-flex align-items-center gap-3 flex-wrap">
                                 <a href="<?= base_url('movie-details.php?id=' . (int)$movie['id']) ?>" class="btn btn-gold px-4 py-2">
                                     <i class="bi bi-ticket-perforated-fill"></i>
-                                    <span>Book Tickets</span>
+                                    <span>Book Now</span>
                                 </a>
 
                                 <?php if (!empty($movie['trailer_url'])): ?>
@@ -165,16 +165,16 @@ include __DIR__ . '/includes/header.php';
 <div class="container my-5">
 
     <!-- ========================================================
-         2. NOW SHOWING DISCOVERY SECTION
+         2. LATEST RELEASES (NOW SHOWING) DISCOVERY SECTION
          ======================================================== -->
     <section class="mb-5" data-reveal>
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-3">
             <div>
                 <div class="d-flex align-items-center gap-2">
-                    <h2 class="section-heading-editorial">Now Showing</h2>
-                    <span class="section-count-badge"><?= count($nowShowing) ?> Titles</span>
+                    <h2 class="section-heading-editorial">Latest Releases</h2>
+                    <span class="section-count-badge"><?= count($nowShowing) ?> Now Showing</span>
                 </div>
-                <p class="text-secondary small mb-0">Filter by genre or language and book your preferred seats</p>
+                <p class="text-secondary small mb-0">Filter by genre or language and reserve your preferred auditorium seats</p>
             </div>
             <a href="<?= base_url('movies.php?status=now_showing') ?>" class="btn btn-outline-gold btn-sm">
                 View All <i class="bi bi-arrow-right ms-1"></i>
@@ -353,16 +353,16 @@ include __DIR__ . '/includes/header.php';
     <?php endif; ?>
 
     <!-- ========================================================
-         4. COMING SOON SECTION
+         4. UPCOMING MOVIES SECTION
          ======================================================== -->
     <section class="mb-5" data-reveal>
         <div class="d-flex justify-content-between align-items-end gap-3 mb-3">
             <div>
                 <div class="d-flex align-items-center gap-2">
-                    <h2 class="section-heading-editorial">Coming Soon</h2>
-                    <span class="section-count-badge"><?= count($comingSoon) ?> Upcoming</span>
+                    <h2 class="section-heading-editorial">Upcoming Movies</h2>
+                    <span class="section-count-badge"><?= count($comingSoon) ?> Premieres</span>
                 </div>
-                <p class="text-secondary small mb-0">Upcoming premiere slate arriving soon in theatres</p>
+                <p class="text-secondary small mb-0">Upcoming blockbuster slate arriving soon in theatres</p>
             </div>
             <a href="<?= base_url('movies.php?status=coming_soon') ?>" class="btn btn-outline-gold btn-sm">
                 View All <i class="bi bi-arrow-right ms-1"></i>
@@ -463,12 +463,12 @@ include __DIR__ . '/includes/header.php';
     <?php endif; ?>
 
     <!-- ========================================================
-         6. WHY CHOOSE CINEMA BOOKING?
+         6. ABOUT CINEMA BOOKING
          ======================================================== -->
-    <section class="mb-5" data-reveal>
+    <section id="aboutCinema" class="mb-5" data-reveal>
         <div class="mb-4">
-            <h2 class="section-heading-editorial">Why Choose Cinema Booking?</h2>
-            <p class="text-secondary small mb-0">Multiplex comfort, live seat locking, and verified digital ticketing</p>
+            <h2 class="section-heading-editorial">About CINEMA BOOKING</h2>
+            <p class="text-secondary small mb-0">Next-gen multiplex comfort, real-time seat locking, and instant verified digital tickets</p>
         </div>
 
         <div class="cinema-tech-strip mb-4">

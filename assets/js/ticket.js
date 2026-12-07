@@ -18,26 +18,26 @@ document.addEventListener('DOMContentLoaded', () => {
         canvas.height = 520;
         const ctx = canvas.getContext('2d');
 
-        // Obsidian & Gold Pass Background
-        ctx.fillStyle = '#090B10';
+        // Obsidian & Deep Purple Pass Background
+        ctx.fillStyle = '#07060D';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-        ctx.fillStyle = '#171D28';
+        ctx.fillStyle = '#161028';
         ctx.fillRect(24, 24, 912, 472);
 
-        ctx.strokeStyle = '#C9A45C';
+        ctx.strokeStyle = '#A855F7';
         ctx.lineWidth = 2;
         ctx.strokeRect(24, 24, 912, 472);
 
         // Header Band
-        ctx.fillStyle = '#121722';
+        ctx.fillStyle = '#100B1E';
         ctx.fillRect(26, 26, 908, 86);
 
-        ctx.fillStyle = '#E7D5A5';
+        ctx.fillStyle = '#D8B4FE';
         ctx.font = '700 28px sans-serif';
         ctx.fillText('CINEMA BOOKING  •  DIGITAL PASS', 56, 78);
 
-        ctx.fillStyle = '#C9A45C';
+        ctx.fillStyle = '#22D3EE';
         ctx.font = '700 18px monospace';
         ctx.fillText(pass.booking_reference || '', 710, 76);
 

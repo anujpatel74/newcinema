@@ -4,7 +4,7 @@
 <div class="cinema-toast-container no-print" id="cinemaToastContainer" aria-live="polite" aria-atomic="true"></div>
 
 <!-- CINEMA BOOKING Global Footer -->
-<footer class="cinematic-footer pt-5 pb-4 mt-5">
+<footer id="footerContact" class="cinematic-footer pt-5 pb-4 mt-5">
     <div class="container">
         <div class="row g-4 mb-4">
             <!-- Brand Column -->
@@ -18,10 +18,10 @@
                     CINEMA BOOKING delivers luxury multiplex reservations with IMAX Laser projection, Dolby Atmos acoustics, motorized VIP recliners, and instant QR boarding passes.
                 </p>
                 <div class="d-flex gap-2 footer-social mt-3">
-                    <a href="<?= base_url('movies.php') ?>" class="social-icon" aria-label="Movies"><i class="bi bi-film"></i></a>
-                    <a href="<?= base_url('theatres.php') ?>" class="social-icon" aria-label="Theatres"><i class="bi bi-building"></i></a>
-                    <a href="<?= base_url('booking.php') ?>" class="social-icon" aria-label="Showtimes"><i class="bi bi-calendar-event"></i></a>
-                    <a href="<?= base_url('my-bookings.php') ?>" class="social-icon" aria-label="My Passes"><i class="bi bi-ticket-perforated"></i></a>
+                    <a href="<?= base_url('movies.php') ?>" class="social-icon" aria-label="Instagram" title="Instagram"><i class="bi bi-instagram"></i></a>
+                    <a href="<?= base_url('movies.php?status=now_showing') ?>" class="social-icon" aria-label="YouTube" title="YouTube"><i class="bi bi-youtube"></i></a>
+                    <a href="<?= base_url('theatres.php') ?>" class="social-icon" aria-label="X Twitter" title="X / Twitter"><i class="bi bi-twitter-x"></i></a>
+                    <a href="<?= base_url('my-bookings.php') ?>" class="social-icon" aria-label="Facebook" title="Facebook"><i class="bi bi-facebook"></i></a>
                 </div>
             </div>
 
@@ -85,7 +85,7 @@
             </div>
             <div class="col-md-6 text-center text-md-end d-flex align-items-center justify-content-center justify-content-md-end gap-2">
                 <span class="badge-gold-soft">
-                    <i class="bi bi-gem me-1"></i> Luxury Multiplex
+                    <i class="bi bi-stars me-1"></i> Neon Premiere Multiplex
                 </span>
                 <span class="badge-dark-clean">
                     <i class="bi bi-lock-fill me-1 text-gold"></i> Secure Sessions

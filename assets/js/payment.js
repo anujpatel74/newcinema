@@ -102,9 +102,41 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    // Validate Step 4 Customer Details before demo payment
+    function getValidatedCustomerDetails() {
+        const nameEl = document.getElementById('customerNameInput');
+        const emailEl = document.getElementById('customerEmailInput');
+        const phoneEl = document.getElementById('customerPhoneInput');
+        if (!nameEl && !emailEl && !phoneEl) return {};
+
+        const fullName = (nameEl?.value || '').trim();
+        const email = (emailEl?.value || '').trim();
+        const phone = (phoneEl?.value || '').trim();
+        const phoneDigits = phone.replace(/\D/g, '');
+
+        if (fullName.length < 2) {
+            showAlert('warning', 'Please enter your full name (at least 2 characters) under Customer Details.');
+            nameEl?.focus();
+            return null;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            showAlert('warning', 'Please enter a valid email address under Customer Details.');
+            emailEl?.focus();
+            return null;
+        }
+        if (phoneDigits.length < 10 || phoneDigits.length > 15) {
+            showAlert('warning', 'Please enter a valid 10-digit mobile number under Customer Details.');
+            phoneEl?.focus();
+            return null;
+        }
+        return { customer_name: fullName, customer_email: email, customer_phone: phone };
+    }
+
     // Universal Demo Payment Dispatcher (routes strictly to backend/payment-process.php)
     function submitDemoPayment(payload, triggerBtn, originalHtml, inlineErrorBox = null) {
         if (secondsLeft <= 0 || isSubmitting) return;
+        const cust = getValidatedCustomerDetails();
+        if (cust === null) return;
         isSubmitting = true;
 
         if (triggerBtn) {
@@ -116,6 +148,9 @@ document.addEventListener('DOMContentLoaded', function () {
         formData.append('csrf_token', csrfToken);
         formData.append('booking_reference', bookingRef);
         formData.append('is_ajax', '1');
+        for (const ck in cust) {
+            formData.append(ck, cust[ck]);
+        }
         for (const key in payload) {
             formData.append(key, payload[key]);
         }
@@ -154,6 +189,15 @@ document.addEventListener('DOMContentLoaded', function () {
                 triggerBtn.innerHTML = originalHtml;
             }
             showAlert('danger', 'Network error while communicating with backend.');
+        });
+    }
+
+    // 0. Instant Demo Booking Confirmation Button
+    const btnDemoInstantConfirm = document.getElementById('btnDemoInstantConfirm');
+    if (btnDemoInstantConfirm) {
+        btnDemoInstantConfirm.addEventListener('click', function () {
+            const orig = btnDemoInstantConfirm.innerHTML;
+            submitDemoPayment({ payment_method: 'demo_instant' }, btnDemoInstantConfirm, orig);
         });
     }
 
@@ -380,7 +424,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 contact: ''
             },
             notes: { booking_reference: bookingRef },
-            theme: { color: '#C69B45' },
+            theme: { color: '#A855F7' },
             modal: {
                 ondismiss: function () {
                     isSubmitting = false;
